@@ -1,0 +1,982 @@
+{
+ "summary": {
+  "100": {
+   "PSO": {
+    "sse": {
+     "mean": 4.291710630358353,
+     "std": 0.03424656860072921,
+     "best": 4.228291861940189
+    },
+    "time": {
+     "mean": 1.724400004146446,
+     "std": 0.026275663853334935,
+     "best": 1.6975092080247123
+    },
+    "silhouette_cos": {
+     "mean": 0.00922135189453073,
+     "std": 0.027742256928565037,
+     "best": -0.030403888406794338
+    },
+    "davies_bouldin": {
+     "mean": 2.357863375175744,
+     "std": 0.3133049373172957,
+     "best": 1.6864521902129177
+    },
+    "non_empty": {
+     "mean": 10.0,
+     "std": 0.0,
+     "best": 10.0
+    }
+   },
+   "GWO": {
+    "sse": {
+     "mean": 4.26403033737708,
+     "std": 0.0498757855065973,
+     "best": 4.1868128765457975
+    },
+    "time": {
+     "mean": 3.6633352146018296,
+     "std": 0.0457427030997626,
+     "best": 3.625002749991836
+    },
+    "silhouette_cos": {
+     "mean": 0.0004032748647439786,
+     "std": 0.032126648959561854,
+     "best": -0.06139879209634968
+    },
+    "davies_bouldin": {
+     "mean": 1.9924546287914846,
+     "std": 0.2141144898307432,
+     "best": 1.6338966459879762
+    },
+    "non_empty": {
+     "mean": 9.3,
+     "std": 0.7810249675906654,
+     "best": 8.0
+    }
+   },
+   "KMeans": {
+    "sse": {
+     "mean": 3.4492293094353146,
+     "std": 0.018810937672072096,
+     "best": 3.4190107070713807
+    },
+    "time": {
+     "mean": 0.20170350420085015,
+     "std": 0.029933568516633438,
+     "best": 0.1639644999813754
+    },
+    "silhouette_cos": {
+     "mean": 0.09644856298518181,
+     "std": 0.01592278866914448,
+     "best": 0.06590090568675136
+    },
+    "davies_bouldin": {
+     "mean": 2.87339732234587,
+     "std": 0.37953861644528136,
+     "best": 2.4041703742410787
+    },
+    "non_empty": {
+     "mean": 10.0,
+     "std": 0.0,
+     "best": 10.0
+    }
+   },
+   "wilcoxon_p_PSO_vs_GWO": 0.039989471435546875
+  },
+  "500": {
+   "PSO": {
+    "sse": {
+     "mean": 4.2204137800670685,
+     "std": 0.033425211712934215,
+     "best": 4.158611838927009
+    },
+    "time": {
+     "mean": 8.623731895750097,
+     "std": 0.1372970629386675,
+     "best": 8.416617874987423
+    },
+    "silhouette_cos": {
+     "mean": 0.01811642809004107,
+     "std": 0.02954036409676532,
+     "best": -0.04978373598872703
+    },
+    "davies_bouldin": {
+     "mean": 2.1695822409809047,
+     "std": 0.20025285848406263,
+     "best": 1.6577676235088048
+    },
+    "non_empty": {
+     "mean": 9.65,
+     "std": 0.5722761571129799,
+     "best": 8.0
+    }
+   },
+   "GWO": {
+    "sse": {
+     "mean": 4.108474439415504,
+     "std": 0.06442579778777714,
+     "best": 4.0413986456169955
+    },
+    "time": {
+     "mean": 18.48083861660125,
+     "std": 0.2761335117735622,
+     "best": 18.09722383299959
+    },
+    "silhouette_cos": {
+     "mean": 0.030528304241129522,
+     "std": 0.026393869825844754,
+     "best": -0.02560552842361347
+    },
+    "davies_bouldin": {
+     "mean": 2.0916298582925945,
+     "std": 0.24864494766904188,
+     "best": 1.5072652186589812
+    },
+    "non_empty": {
+     "mean": 9.25,
+     "std": 0.9420721840708386,
+     "best": 7.0
+    }
+   },
+   "wilcoxon_p_PSO_vs_GWO": 1.9073486328125e-06
+  },
+  "1000": {
+   "PSO": {
+    "sse": {
+     "mean": 4.185465111788224,
+     "std": 0.03820249961396954,
+     "best": 4.129435778255384
+    },
+    "time": {
+     "mean": 17.30317660409637,
+     "std": 0.3614949620480397,
+     "best": 16.760153999988688
+    },
+    "silhouette_cos": {
+     "mean": 0.011619167449677675,
+     "std": 0.03242793410517608,
+     "best": -0.050124364737869784
+    },
+    "davies_bouldin": {
+     "mean": 2.070355276923188,
+     "std": 0.22074436704582068,
+     "best": 1.6173322722470864
+    },
+    "non_empty": {
+     "mean": 9.85,
+     "std": 0.3570714214271425,
+     "best": 9.0
+    }
+   },
+   "GWO": {
+    "sse": {
+     "mean": 4.073660855041972,
+     "std": 0.046914814156908326,
+     "best": 3.9789824376772667
+    },
+    "time": {
+     "mean": 37.053434225048115,
+     "std": 0.5021001484108591,
+     "best": 36.16954179198365
+    },
+    "silhouette_cos": {
+     "mean": 0.04901313629642269,
+     "std": 0.02913748413831046,
+     "best": -0.02932075538912509
+    },
+    "davies_bouldin": {
+     "mean": 2.179087156652581,
+     "std": 0.22847124414127898,
+     "best": 1.8074543224157273
+    },
+    "non_empty": {
+     "mean": 9.9,
+     "std": 0.3,
+     "best": 9.0
+    }
+   },
+   "wilcoxon_p_PSO_vs_GWO": 3.814697265625e-06
+  }
+ },
+ "clusters": {
+  "KMeans": [
+   {
+    "cluster": 1,
+    "size": 46,
+    "top_words": [
+     "album",
+     "release",
+     "song",
+     "music",
+     "single",
+     "record",
+     "band",
+     "tour",
+     "perform",
+     "chart"
+    ],
+    "top_titles": [
+     "David Bowie",
+     "Kanye West",
+     "Celine Dion",
+     "Ariana Grande",
+     "Kesha",
+     "Adele",
+     "Gwen Stefani",
+     "Anti (album)",
+     "Dolly Parton",
+     "Sia Furler"
+    ]
+   },
+   {
+    "cluster": 2,
+    "size": 4,
+    "top_words": [
+     "delegate",
+     "primary",
+     "candidate",
+     "party",
+     "win",
+     "democratic",
+     "tuesday",
+     "convention",
+     "super",
+     "presidential"
+    ],
+    "top_titles": [
+     "Democratic Party presidential primaries, 2016",
+     "Republican Party presidential primaries, 2016",
+     "Iowa caucuses",
+     "Super Tuesday"
+    ]
+   },
+   {
+    "cluster": 3,
+    "size": 78,
+    "top_words": [
+     "film",
+     "star",
+     "million",
+     "role",
+     "release",
+     "play",
+     "character",
+     "movie",
+     "actor",
+     "award"
+    ],
+    "top_titles": [
+     "Leonardo DiCaprio",
+     "Kate Beckinsale",
+     "Star Wars: The Force Awakens",
+     "Maureen O'Hara",
+     "Star Wars Episode I: The Phantom Menace",
+     "Keanu Reeves",
+     "Johnny Depp",
+     "The Hateful Eight",
+     "The Revenant (2015 film)",
+     "Back to the Future II"
+    ]
+   },
+   {
+    "cluster": 4,
+    "size": 26,
+    "top_words": [
+     "win",
+     "match",
+     "team",
+     "final",
+     "play",
+     "player",
+     "tournament",
+     "league",
+     "season",
+     "score"
+    ],
+    "top_titles": [
+     "Johan Cruyff",
+     "Jose Mourinho",
+     "Cristiano Ronaldo",
+     "Jonah Lomu",
+     "Claudio Ranieri",
+     "Novak Djokovic",
+     "Leicester City F. C.",
+     "Jurgen Klopp",
+     "Roger Federer",
+     "Jordan Spieth"
+    ]
+   },
+   {
+    "cluster": 5,
+    "size": 25,
+    "top_words": [
+     "season",
+     "series",
+     "episode",
+     "character",
+     "film",
+     "cast",
+     "television",
+     "announce",
+     "release",
+     "receive"
+    ],
+    "top_titles": [
+     "The X-Files",
+     "Game of Thrones",
+     "American Horror Story",
+     "House of Cards (U.S. TV series)",
+     "The Walking Dead (TV series)",
+     "Supergirl (U.S. TV series)",
+     "Daredevil (season 2)",
+     "The Flash (2014 TV series)",
+     "American Horror Story: Hotel",
+     "Scream Queens (2015 TV series)"
+    ]
+   },
+   {
+    "cluster": 6,
+    "size": 21,
+    "top_words": [
+     "fight",
+     "win",
+     "event",
+     "champion",
+     "fighter",
+     "bout",
+     "title",
+     "ali",
+     "championship",
+     "bonus"
+    ],
+    "top_titles": [
+     "Floyd Mayweather, Jr.",
+     "Kimbo Slice",
+     "Ronda Rousey",
+     "Jose Aldo",
+     "Joe Frazier",
+     "Wladimir Klitschko",
+     "Saul Alvarez",
+     "Gennady Golovkin",
+     "Nate Diaz",
+     "Conor McGregor"
+    ]
+   },
+   {
+    "cluster": 7,
+    "size": 20,
+    "top_words": [
+     "game",
+     "season",
+     "team",
+     "bowl",
+     "win",
+     "play",
+     "super",
+     "player",
+     "nfl",
+     "record"
+    ],
+    "top_titles": [
+     "Kobe Bryant",
+     "Tom Brady",
+     "Lamar Odom",
+     "Eli Manning",
+     "Yogi Berra",
+     "Stephen Curry",
+     "Matt Hasselbeck",
+     "Carolina Panthers",
+     "Super Bowl 50",
+     "Peyton Manning"
+    ]
+   },
+   {
+    "cluster": 8,
+    "size": 11,
+    "top_words": [
+     "match",
+     "championship",
+     "event",
+     "style",
+     "raw",
+     "title",
+     "win",
+     "episode",
+     "perform",
+     "owens"
+    ],
+    "top_titles": [
+     "Wrestlemania 32",
+     "Payback (2016)",
+     "Royal Rumble (2016)",
+     "Night of Champions (2015)",
+     "Survivor Series (2015)",
+     "Fastlane (2016)",
+     "Extreme Rules (2016)",
+     "Hell in a Cell (2015)",
+     "TLC: Tables, Ladders & Chairs (2015)",
+     "Shane McMahon"
+    ]
+   },
+   {
+    "cluster": 9,
+    "size": 41,
+    "top_words": [
+     "series",
+     "film",
+     "character",
+     "appear",
+     "television",
+     "role",
+     "star",
+     "play",
+     "episode",
+     "marvel"
+    ],
+    "top_titles": [
+     "Ben Affleck",
+     "Charlie Sheen",
+     "Deadpool",
+     "Daredevil (TV series)",
+     "Alan Rickman",
+     "The Man in the High Castle (TV series)",
+     "Carol Burnett",
+     "Punisher",
+     "Elektra (comics)",
+     "Abe Vigoda"
+    ]
+   },
+   {
+    "cluster": 10,
+    "size": 228,
+    "top_words": [
+     "united",
+     "family",
+     "american",
+     "city",
+     "president",
+     "government",
+     "school",
+     "national",
+     "university",
+     "war"
+    ],
+    "top_titles": [
+     "Mahatma Gandhi",
+     "Sigmund Freud",
+     "Carly Fiorina",
+     "Frederick Douglass",
+     "Christopher Columbus",
+     "Fidel Castro",
+     "Marco Rubio",
+     "Genie (feral child)",
+     "Harriet Tubman",
+     "Jim Webb"
+    ]
+   }
+  ],
+  "PSO": [
+   {
+    "cluster": 1,
+    "size": 51,
+    "top_words": [
+     "game",
+     "win",
+     "team",
+     "player",
+     "play",
+     "score",
+     "career",
+     "lead",
+     "history",
+     "indian"
+    ],
+    "top_titles": [
+     "Kobe Bryant",
+     "Halo 5: Guardians",
+     "Lamar Odom",
+     "Yogi Berra",
+     "Johan Cruyff",
+     "Fallout 4",
+     "Call of Duty: Black Ops III",
+     "Call of Duty: Modern Warfare 2",
+     "Uncharted 4: A Thief's End",
+     "Overwatch (video game)"
+    ]
+   },
+   {
+    "cluster": 2,
+    "size": 2,
+    "top_words": [
+     "job",
+     "apple",
+     "identify",
+     "public",
+     "attend",
+     "recognize",
+     "release",
+     "ceo",
+     "observe",
+     "replace"
+    ],
+    "top_titles": [
+     "Steve Jobs",
+     "Lisa Brennan-Jobs"
+    ]
+   },
+   {
+    "cluster": 3,
+    "size": 14,
+    "top_words": [
+     "season",
+     "ice",
+     "writing",
+     "jerry",
+     "speak",
+     "game",
+     "character",
+     "grow",
+     "electric",
+     "available"
+    ],
+    "top_titles": [
+     "Daredevil (season 2)",
+     "The X-Files",
+     "The Walking Dead (TV series)",
+     "Game of Thrones",
+     "Game of Thrones (season 6)",
+     "American Horror Story",
+     "American Horror Story: Hotel",
+     "Fear the Walking Dead",
+     "The X-Files (miniseries)",
+     "Gotham (TV series)"
+    ]
+   },
+   {
+    "cluster": 4,
+    "size": 1,
+    "top_words": [
+     "morgan",
+     "series",
+     "appear",
+     "seat",
+     "cast",
+     "public",
+     "vegas",
+     "success",
+     "billboard",
+     "summer"
+    ],
+    "top_titles": [
+     "Jeffrey Dean Morgan"
+    ]
+   },
+   {
+    "cluster": 5,
+    "size": 8,
+    "top_words": [
+     "event",
+     "win",
+     "bout",
+     "championship",
+     "champion",
+     "fighter",
+     "lady",
+     "husband",
+     "ronald",
+     "title"
+    ],
+    "top_titles": [
+     "UFC 194",
+     "UFC 199",
+     "Conor McGregor",
+     "UFC 197",
+     "UFC 193",
+     "Holly Holm",
+     "UFC 196",
+     "UFC 192"
+    ]
+   },
+   {
+    "cluster": 6,
+    "size": 12,
+    "top_words": [
+     "match",
+     "win",
+     "championship",
+     "perform",
+     "raw",
+     "defeat",
+     "title",
+     "money",
+     "california",
+     "kane"
+    ],
+    "top_titles": [
+     "Wrestlemania 32",
+     "Night of Champions (2015)",
+     "Royal Rumble (2016)",
+     "Survivor Series (2015)",
+     "Payback (2016)",
+     "Hell in a Cell (2015)",
+     "Fastlane (2016)",
+     "Extreme Rules (2016)",
+     "TLC: Tables, Ladders & Chairs (2015)",
+     "UEFA Euro 2016"
+    ]
+   },
+   {
+    "cluster": 7,
+    "size": 25,
+    "top_words": [
+     "album",
+     "song",
+     "contemporary",
+     "angeles",
+     "john",
+     "artist",
+     "district",
+     "vocal",
+     "ballad",
+     "hospital"
+    ],
+    "top_titles": [
+     "Kanye West",
+     "Celine Dion",
+     "Anti (album)",
+     "Kesha",
+     "Ariana Grande",
+     "Adele",
+     "Purpose (Justin Bieber album)",
+     "Lemonade (Beyonce album)",
+     "Gwen Stefani",
+     "Scott Weiland"
+    ]
+   },
+   {
+    "cluster": 8,
+    "size": 306,
+    "top_words": [
+     "family",
+     "check",
+     "american",
+     "music",
+     "spend",
+     "school",
+     "receive",
+     "release",
+     "state",
+     "succeed"
+    ],
+    "top_titles": [
+     "Sigmund Freud",
+     "Mahatma Gandhi",
+     "Ben Affleck",
+     "Genie (feral child)",
+     "Christopher Columbus",
+     "Carly Fiorina",
+     "Frederick Douglass",
+     "Harriet Tubman",
+     "Marco Rubio",
+     "David Bowie"
+    ]
+   },
+   {
+    "cluster": 9,
+    "size": 80,
+    "top_words": [
+     "film",
+     "star",
+     "million",
+     "series",
+     "scene",
+     "receive",
+     "base",
+     "outstanding",
+     "post",
+     "return"
+    ],
+    "top_titles": [
+     "Maureen O'Hara",
+     "Leonardo DiCaprio",
+     "Star Wars Episode I: The Phantom Menace",
+     "Star Wars: The Force Awakens",
+     "Kate Beckinsale",
+     "Keanu Reeves",
+     "The Hateful Eight",
+     "The Martian (film)",
+     "Johnny Depp",
+     "The Revenant (2015 film)"
+    ]
+   },
+   {
+    "cluster": 10,
+    "size": 1,
+    "top_words": [
+     "nicholas",
+     "figure",
+     "saint",
+     "tradition",
+     "version",
+     "golden",
+     "sometimes",
+     "popular",
+     "play",
+     "management"
+    ],
+    "top_titles": [
+     "Krampus"
+    ]
+   }
+  ],
+  "GWO": [
+   {
+    "cluster": 1,
+    "size": 2,
+    "top_words": [
+     "king",
+     "martin",
+     "sciences",
+     "rights",
+     "battle",
+     "actress",
+     "announce",
+     "state",
+     "lead",
+     "win"
+    ],
+    "top_titles": [
+     "Martin Luther King, Jr.",
+     "Martin Luther King, Jr. Day"
+    ]
+   },
+   {
+    "cluster": 2,
+    "size": 285,
+    "top_words": [
+     "play",
+     "united",
+     "film",
+     "article",
+     "live",
+     "country",
+     "service",
+     "book",
+     "york",
+     "house"
+    ],
+    "top_titles": [
+     "Ben Affleck",
+     "Sigmund Freud",
+     "Mahatma Gandhi",
+     "Frederick Douglass",
+     "Carly Fiorina",
+     "Christopher Columbus",
+     "Genie (feral child)",
+     "Harriet Tubman",
+     "Marco Rubio",
+     "Jim Webb"
+    ]
+   },
+   {
+    "cluster": 3,
+    "size": 50,
+    "top_words": [
+     "season",
+     "series",
+     "episode",
+     "win",
+     "film",
+     "television",
+     "release",
+     "house",
+     "base",
+     "smith"
+    ],
+    "top_titles": [
+     "The X-Files",
+     "Game of Thrones",
+     "House of Cards (U.S. TV series)",
+     "American Horror Story",
+     "The Man in the High Castle (TV series)",
+     "Supergirl (U.S. TV series)",
+     "The Walking Dead (TV series)",
+     "Daredevil (season 2)",
+     "Daredevil (TV series)",
+     "The Flash (2014 TV series)"
+    ]
+   },
+   {
+    "cluster": 4,
+    "size": 2,
+    "top_words": [
+     "facebook",
+     "user",
+     "conservative",
+     "martin",
+     "thereafter",
+     "irish",
+     "giant",
+     "drop",
+     "network",
+     "perform"
+    ],
+    "top_titles": [
+     "Facebook",
+     "Mark Zuckerberg"
+    ]
+   },
+   {
+    "cluster": 5,
+    "size": 22,
+    "top_words": [
+     "fight",
+     "win",
+     "event",
+     "champion",
+     "championship",
+     "bout",
+     "bonus",
+     "night",
+     "former",
+     "pull"
+    ],
+    "top_titles": [
+     "Floyd Mayweather, Jr.",
+     "Kimbo Slice",
+     "Ronda Rousey",
+     "Joe Frazier",
+     "Jose Aldo",
+     "Wladimir Klitschko",
+     "Gennady Golovkin",
+     "Saul Alvarez",
+     "Nate Diaz",
+     "Conor McGregor"
+    ]
+   },
+   {
+    "cluster": 6,
+    "size": 43,
+    "top_words": [
+     "album",
+     "release",
+     "song",
+     "music",
+     "single",
+     "record",
+     "perform",
+     "week",
+     "video",
+     "live"
+    ],
+    "top_titles": [
+     "Kanye West",
+     "David Bowie",
+     "Celine Dion",
+     "Ariana Grande",
+     "Kesha",
+     "Adele",
+     "Anti (album)",
+     "Gwen Stefani",
+     "Sia Furler",
+     "Merle Haggard"
+    ]
+   },
+   {
+    "cluster": 7,
+    "size": 1,
+    "top_words": [
+     "report",
+     "teach",
+     "party",
+     "city",
+     "holy",
+     "key",
+     "commonly",
+     "village",
+     "favor",
+     "europe"
+    ],
+    "top_titles": [
+     "Copa America Centenario"
+    ]
+   },
+   {
+    "cluster": 8,
+    "size": 1,
+    "top_words": [
+     "coach",
+     "game",
+     "ball",
+     "engineer",
+     "cleveland",
+     "money",
+     "announce",
+     "style",
+     "move",
+     "knee"
+    ],
+    "top_titles": [
+     "Flip Saunders"
+    ]
+   },
+   {
+    "cluster": 9,
+    "size": 13,
+    "top_words": [
+     "match",
+     "championship",
+     "event",
+     "raw",
+     "defeat",
+     "owens",
+     "episode",
+     "tag",
+     "series",
+     "triple"
+    ],
+    "top_titles": [
+     "Wrestlemania 32",
+     "Fastlane (2016)",
+     "Royal Rumble (2016)",
+     "Payback (2016)",
+     "Survivor Series (2015)",
+     "Night of Champions (2015)",
+     "Extreme Rules (2016)",
+     "TLC: Tables, Ladders & Chairs (2015)",
+     "Hell in a Cell (2015)",
+     "UEFA Euro 2016"
+    ]
+   },
+   {
+    "cluster": 10,
+    "size": 81,
+    "top_words": [
+     "film",
+     "star",
+     "million",
+     "role",
+     "release",
+     "series",
+     "actor",
+     "appear",
+     "receive",
+     "gross"
+    ],
+    "top_titles": [
+     "Leonardo DiCaprio",
+     "Maureen O'Hara",
+     "Star Wars Episode I: The Phantom Menace",
+     "Star Wars: The Force Awakens",
+     "Kate Beckinsale",
+     "Johnny Depp",
+     "Keanu Reeves",
+     "The Hateful Eight",
+     "The Revenant (2015 film)",
+     "Bajirao Mastani (film)"
+    ]
+   }
+  ]
+ }
+}

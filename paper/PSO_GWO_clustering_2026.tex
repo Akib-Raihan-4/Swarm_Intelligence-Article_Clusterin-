@@ -1,0 +1,217 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepgfplotslibrary{fillbetween}
+
+\begin{document}
+
+\title{Particle Swarm Optimization vs.\ Grey Wolf Optimizer for Document Clustering: A Statistically Validated Comparison on Wikipedia Articles}
+
+\author{\IEEEauthorblockN{Akib Raihan}
+\IEEEauthorblockA{\textit{Department of CSE} \\
+\textit{Independent University, Bangladesh}\\
+Dhaka, Bangladesh \\
+raihanakib062@gmail.com}
+\and
+\IEEEauthorblockN{Rafid Mhotasim Bapi}
+\IEEEauthorblockA{\textit{Department of CSE} \\
+\textit{Independent University, Bangladesh}\\
+Dhaka, Bangladesh \\
+rafidmhotasimbapi@gmail.com}
+\and
+\IEEEauthorblockN{Istiaq Ahmed}
+\IEEEauthorblockA{\textit{Department of CSE} \\
+\textit{Independent University, Bangladesh}\\
+Dhaka, Bangladesh \\
+mail@istiaqahmed.me}
+}
+
+\maketitle
+
+\begin{abstract}
+Swarm-intelligence metaheuristics are often proposed as alternatives to K-Means for partitional clustering, but comparisons are frequently based on single runs and unverified implementations. We compare Particle Swarm Optimization (PSO) and the Grey Wolf Optimizer (GWO) for clustering 500 popular Wikipedia articles, each represented by a 4,423-dimensional normalised term-frequency vector, into $K=10$ clusters by minimising the within-cluster sum of squared errors (SSE). Both algorithms use a centroid encoding (a $44{,}230$-dimensional search space) and are evaluated over 20 independently seeded runs at 100, 500 and 1,000 iterations, with K-Means++ as a baseline and the Wilcoxon signed-rank test for significance. GWO reaches a significantly lower SSE than PSO at 500 and 1,000 iterations (SSE $4.074$ vs.\ $4.185$, $p<10^{-5}$), but both remain far behind K-Means ($3.449$), which is also two orders of magnitude faster. Both metaheuristics frequently produce degenerate one- or two-document clusters. We also report and correct two implementation errors in an earlier version of this study, which had clustered words instead of articles and used an incorrect GWO update; these errors had produced a spurious advantage for GWO. Our results suggest that, in high-dimensional sparse text spaces, PSO and GWO are best used to refine or hybridise with K-Means rather than to replace it.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Particle Swarm Optimization, Grey Wolf Optimizer, document clustering, swarm intelligence, metaheuristics, K-Means, reproducibility
+\end{IEEEkeywords}
+
+\section{Introduction}
+Partitional clustering seeks $K$ centroids that minimise the within-cluster sum of squared errors (SSE). The problem is NP-hard in general, and Lloyd's K-Means algorithm~\cite{lloyd1982} only finds a local optimum that depends on initialisation, which K-Means++~\cite{arthur2007} mitigates with careful seeding. Population-based metaheuristics are therefore attractive because they search globally: PSO~\cite{kennedy1995} was applied to data clustering by van der Merwe and Engelbrecht~\cite{vandermerwe2003}, and GWO~\cite{mirjalili2014}, together with hybrids of the two~\cite{jiang2022,shahzad2017,kushwah2018}, has been reported to outperform PSO on benchmark functions~\cite{koybasi2020}.
+
+Document clustering is a hard setting for such methods: term vectors are sparse and high-dimensional, so a centroid-encoded candidate solution has tens of thousands of dimensions. This paper asks two questions on a corpus of 500 popular Wikipedia articles: (i) does GWO outperform PSO, and (ii) are either of them competitive with K-Means? Our contributions are:
+\begin{itemize}
+    \item a vectorised, open-source implementation of PSO and GWO for centroid-based clustering, with a K-Means++ baseline;
+    \item a comparison over 20 seeded runs per setting with non-parametric significance tests and internal validity indices;
+    \item a corrected re-analysis of an earlier version of this study, documenting the errors that had reversed its conclusions.
+\end{itemize}
+
+\section{Problem Formulation}
+Let $X=\{\mathbf{x}_1,\dots,\mathbf{x}_n\}\subset\mathbb{R}^d$ be the document vectors ($n=500$, $d=4{,}423$). A candidate solution is a set of centroids $M=\{\boldsymbol{\mu}_1,\dots,\boldsymbol{\mu}_K\}$; each document is assigned to its nearest centroid, giving clusters $C_1,\dots,C_K$. The fitness to be minimised is
+\begin{equation}
+f(M)=\sum_{j=1}^{K}\sum_{\mathbf{x}_i\in C_j}\lVert\mathbf{x}_i-\boldsymbol{\mu}_j\rVert_2^2 .
+\label{eq:sse}
+\end{equation}
+Each agent in PSO and GWO encodes $M$ as a $K\times d$ matrix, so the search space has $Kd=44{,}230$ dimensions. Equation~\eqref{eq:sse} is evaluated for the whole population at once using $\lVert\mathbf{x}-\boldsymbol{\mu}\rVert^2=\lVert\mathbf{x}\rVert^2-2\mathbf{x}^\top\boldsymbol{\mu}+\lVert\boldsymbol{\mu}\rVert^2$.
+
+\section{Algorithms}
+\subsection{Particle Swarm Optimization}
+Each particle $i$ has a position $\mathbf{p}_i$ (a centroid matrix), a velocity $\mathbf{v}_i$, its personal best $\mathbf{b}_i$, and the swarm's global best $\mathbf{g}$. At iteration $t$~\cite{kennedy1995,shi1998}:
+\begin{align}
+\mathbf{v}_i &\leftarrow w_t\mathbf{v}_i + c_1\mathbf{r}_1\odot(\mathbf{b}_i-\mathbf{p}_i) + c_2\mathbf{r}_2\odot(\mathbf{g}-\mathbf{p}_i),\\
+\mathbf{p}_i &\leftarrow \mathbf{p}_i+\mathbf{v}_i,
+\end{align}
+where $\mathbf{r}_1,\mathbf{r}_2\sim U(0,1)$ element-wise. The inertia weight decreases linearly from $0.9$ to $0.4$~\cite{shi1998}, $c_1=c_2=1.5$, velocities are clamped to 20\% of each feature's range, and positions are clipped to the data bounds.
+
+\subsection{Grey Wolf Optimizer}
+GWO~\cite{mirjalili2014} keeps the three best solutions found so far as leaders $\alpha,\beta,\delta$. Each wolf $\mathbf{p}$ moves towards them:
+\begin{align}
+\mathbf{D}_\ell &= \lvert\mathbf{C}_\ell\odot\mathbf{p}_\ell-\mathbf{p}\rvert,\quad
+\mathbf{X}_\ell=\mathbf{p}_\ell-\mathbf{A}_\ell\odot\mathbf{D}_\ell,\quad \ell\in\{\alpha,\beta,\delta\},\\
+\mathbf{p} &\leftarrow (\mathbf{X}_\alpha+\mathbf{X}_\beta+\mathbf{X}_\delta)/3,
+\end{align}
+with $\mathbf{A}_\ell=2a\mathbf{r}_1-a$ and $\mathbf{C}_\ell=2\mathbf{r}_2$, where $a$ decreases linearly from 2 to 0. The leaders are re-ranked every iteration over the current pack and the previous leaders.
+
+\subsection{Baseline}
+K-Means with K-Means++ seeding~\cite{arthur2007} (scikit-learn, 10 restarts per run) serves as the reference. All three methods minimise the same objective~\eqref{eq:sse}.
+
+\section{Experimental Setup}
+\subsection{Dataset}
+The corpus contains 500 articles compiled from weekly lists of the most popular English Wikipedia articles between 6 September 2015 and 11 June 2016. Section titles and references were removed, and the dictionary contains the 4,423 words that occur in at least 20 documents. Each article is a word-histogram vector of relative term frequencies, so each vector sums to one.
+
+\subsection{Protocol}
+PSO and GWO each use 30 agents, initialised with $K$ distinct randomly chosen documents as centroids. We run 100, 500 and 1,000 iterations, with 20 independent runs per setting and fixed seeds for reproducibility. We report the mean and standard deviation of the final SSE, the cosine silhouette coefficient~\cite{rousseeuw1987}, the Davies--Bouldin index~\cite{davies1979}, the number of non-empty clusters, and the wall-clock time. PSO and GWO are compared with the two-sided Wilcoxon signed-rank test over paired runs~\cite{derrac2011}. Experiments ran in Python 3 (NumPy, SciPy, scikit-learn) on a single CPU core; the code and a Google Colab notebook are publicly available.\footnote{\url{https://github.com/Akib-Raihan-4/Swarm_Intelligence-Article_Clusterin-}}
+
+\section{Results}
+\subsection{Objective value and statistics}
+Table~\ref{tab:results} summarises the 20-run results. GWO reaches a lower SSE than PSO at every budget, and the difference grows with more iterations. It is only weakly significant at 100 iterations ($p=0.040$) but highly significant at 500 ($p=1.9\times10^{-6}$) and 1,000 iterations ($p=3.8\times10^{-6}$). However, the best metaheuristic solution after 1,000 iterations (SSE $3.979$) remains far worse than every K-Means run (mean $3.449$), and K-Means is roughly $180\times$ faster than GWO at 1,000 iterations.
+
+\begin{table}[t]
+\centering
+\caption{Results over 20 runs (mean $\pm$ std). Lower SSE and DB are better; higher silhouette (Sil.) is better.}
+\label{tab:results}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+Iter. & Method & SSE & Sil.\ (cos) & DB & Time (s)\\
+\midrule
+\multirow{2}{*}{100} & PSO & $4.292\pm0.034$ & $0.009\pm0.028$ & $2.36\pm0.31$ & 1.7 \\
+ & GWO & $4.264\pm0.050$ & $0.000\pm0.032$ & $1.99\pm0.21$ & 3.7 \\
+\midrule
+\multirow{2}{*}{500} & PSO & $4.220\pm0.033$ & $0.018\pm0.030$ & $2.17\pm0.20$ & 8.6 \\
+ & GWO & $4.108\pm0.064$ & $0.031\pm0.026$ & $2.09\pm0.25$ & 18.5 \\
+\midrule
+\multirow{2}{*}{1{,}000} & PSO & $4.185\pm0.038$ & $0.012\pm0.032$ & $2.07\pm0.22$ & 17.3 \\
+ & GWO & $4.074\pm0.047$ & $0.049\pm0.029$ & $2.18\pm0.23$ & 37.1 \\
+\midrule
+-- & K-Means++ & $3.449\pm0.019$ & $0.096\pm0.016$ & $2.87\pm0.38$ & 0.2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Convergence}
+Fig.~\ref{fig:conv} shows the mean best-so-far SSE over 1,000 iterations. PSO improves quickly in the first 100 iterations and then stagnates. GWO keeps improving as $a$ decreases and the pack shifts from exploration to exploitation. Neither curve approaches the K-Means level within the budget.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\linewidth, height=5.2cm, xlabel={Iteration}, ylabel={Best SSE}, xmin=0, xmax=1000,
+  legend style={font=\footnotesize, at={(0.98,0.62)}, anchor=east}, tick label style={font=\footnotesize}, label style={font=\footnotesize}, grid=major, grid style={gray!20}]
+\addplot[name path=psoU, draw=none, forget plot] coordinates {(1,4.797) (51,4.485) (101,4.451) (151,4.418) (201,4.379) (251,4.341) (301,4.303) (351,4.272) (401,4.253) (451,4.240) (501,4.232) (551,4.226) (601,4.224) (651,4.224) (701,4.224) (751,4.224) (801,4.224) (851,4.224) (901,4.224) (951,4.224) (1000,4.224)};
+\addplot[name path=psoL, draw=none, forget plot] coordinates {(1,4.646) (51,4.397) (101,4.364) (151,4.328) (201,4.294) (251,4.265) (301,4.236) (351,4.209) (401,4.187) (451,4.171) (501,4.159) (551,4.151) (601,4.148) (651,4.148) (701,4.147) (751,4.147) (801,4.147) (851,4.147) (901,4.147) (951,4.147) (1000,4.147)};
+\addplot[blue!25, forget plot] fill between[of=psoU and psoL];
+\addplot[name path=gwoU, draw=none, forget plot] coordinates {(1,4.889) (51,4.806) (101,4.745) (151,4.689) (201,4.622) (251,4.543) (301,4.423) (351,4.319) (401,4.266) (451,4.235) (501,4.209) (551,4.196) (601,4.182) (651,4.170) (701,4.159) (751,4.150) (801,4.143) (851,4.136) (901,4.130) (951,4.124) (1000,4.121)};
+\addplot[name path=gwoL, draw=none, forget plot] coordinates {(1,4.729) (51,4.662) (101,4.626) (151,4.565) (201,4.465) (251,4.346) (301,4.264) (351,4.216) (401,4.175) (451,4.149) (501,4.125) (551,4.107) (601,4.096) (651,4.084) (701,4.074) (751,4.063) (801,4.054) (851,4.044) (901,4.035) (951,4.029) (1000,4.027)};
+\addplot[orange!30, forget plot] fill between[of=gwoU and gwoL];
+\addplot[blue, thick] coordinates {(1,4.722) (51,4.441) (101,4.408) (151,4.373) (201,4.337) (251,4.303) (301,4.269) (351,4.241) (401,4.220) (451,4.205) (501,4.195) (551,4.189) (601,4.186) (651,4.186) (701,4.186) (751,4.186) (801,4.185) (851,4.185) (901,4.185) (951,4.185) (1000,4.185)};
+\addlegendentry{PSO}
+\addplot[orange!90!black, thick] coordinates {(1,4.809) (51,4.734) (101,4.685) (151,4.627) (201,4.543) (251,4.444) (301,4.344) (351,4.268) (401,4.220) (451,4.192) (501,4.167) (551,4.152) (601,4.139) (651,4.127) (701,4.116) (751,4.106) (801,4.099) (851,4.090) (901,4.083) (951,4.076) (1000,4.074)};
+\addlegendentry{GWO}
+\addplot[black, dashed] coordinates {(0,3.449) (1000,3.449)};
+\addlegendentry{K-Means++}
+\end{axis}
+\end{tikzpicture}
+\caption{Mean best-so-far SSE over 20 runs (shaded: $\pm1$ std).}
+\label{fig:conv}
+\end{figure}
+
+\subsection{Cluster quality}
+Internal indices give a more mixed picture than SSE. K-Means has the highest cosine silhouette (0.096), and GWO's silhouette improves with the budget (0.049 at 1,000 iterations). PSO and GWO sometimes obtain a lower Davies--Bouldin index than K-Means, but the cluster sizes show why: both metaheuristics regularly create tiny clusters of one or two documents (e.g.\ \emph{Krampus}, or \emph{Facebook} and \emph{Mark Zuckerberg}) while merging most of the corpus into one large cluster. Table~\ref{tab:clusters} lists the clusters found by the best GWO run and the best K-Means run. K-Means recovers coherent topics: music, film, television, association football, American sports, mixed martial arts, professional wrestling and the 2016 US primaries. GWO recovers several of the same topics, but alongside degenerate clusters.
+
+\begin{table}[t]
+\centering
+\caption{Clusters of the best run of each method: size, top centroid words, and the article closest to the centroid.}
+\label{tab:clusters}
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}rp{0.47\linewidth}p{0.38\linewidth}@{}}
+\toprule
+$|C|$ & Top words & Closest article\\
+\midrule
+\multicolumn{3}{@{}l}{\emph{K-Means++}}\\
+228 & united, family, american, city, president, government & Mahatma Gandhi \\
+78 & film, star, million, role, release, play & Leonardo DiCaprio \\
+46 & album, release, song, music, single, record & David Bowie \\
+41 & series, film, character, appear, television, role & Ben Affleck \\
+26 & win, match, team, final, play, player & Johan Cruyff \\
+25 & season, series, episode, character, film, cast & The X-Files \\
+21 & fight, win, event, champion, fighter, bout & Floyd Mayweather, Jr. \\
+20 & game, season, team, bowl, win, play & Kobe Bryant \\
+11 & match, championship, event, style, raw, title & Wrestlemania 32 \\
+4 & delegate, primary, candidate, party, win, democratic & Democratic Party presidential primaries, 2016 \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{GWO (1,000 iterations)}}\\
+285 & play, united, film, article, live, country & Ben Affleck \\
+81 & film, star, million, role, release, series & Leonardo DiCaprio \\
+50 & season, series, episode, win, film, television & The X-Files \\
+43 & album, release, song, music, single, record & Kanye West \\
+22 & fight, win, event, champion, championship, bout & Floyd Mayweather, Jr. \\
+13 & match, championship, event, raw, defeat, owens & Wrestlemania 32 \\
+2 & king, martin, sciences, rights, battle, actress & Martin Luther King, Jr. \\
+2 & facebook, user, conservative, martin, thereafter, irish & Facebook \\
+1 & report, teach, party, city, holy, key & Copa America Centenario \\
+1 & coach, game, ball, engineer, cleveland, money & Flip Saunders \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion}
+\subsection{Why do the metaheuristics lag behind K-Means?}
+A Lloyd iteration jumps straight to the optimal centroids for the current assignment, using the structure of~\eqref{eq:sse}. PSO and GWO treat the objective as a black box in $44{,}230$ dimensions with only 30 agents and at most 30,000 evaluations, so their moves are mostly random perturbations of sparse centroids. This agrees with the no-free-lunch view~\cite{wolpert1997}: a general-purpose optimiser has no inherent advantage over a method designed for the problem. GWO's advantage over PSO is consistent with its stronger exploitation late in the search~\cite{mirjalili2014,koybasi2020}.
+
+\subsection{Correction of the earlier version}
+An earlier (2023) version of this study reported that GWO reached an SSE of about 102 against about 12,500 for PSO. That result was an artefact of two errors. (1) The data file stores a term$\times$document matrix, and it was not transposed, so the 4,423 \emph{words} were clustered as 500-dimensional points instead of the articles. This also explains why the \textquotedblleft{}top titles\textquotedblright{} listed the same ten articles for every cluster. (2) The GWO update used $\mathbf{A}$ in place of $\mathbf{C}$ inside $\mathbf{D}$ and never re-ranked the leaders, which collapsed the pack towards the origin. The fitness was also the sum of distances rather than squared distances. All three issues are fixed in this version.
+
+\subsection{Limitations}
+We use one corpus, one value of $K$, and default hyperparameters without tuning, and we do not evaluate against ground-truth labels. Hybrid schemes that seed the swarm with K-Means solutions or alternate Lloyd steps with swarm moves are a natural next step.
+
+\section{Conclusion}
+On a 500-article Wikipedia corpus, GWO significantly outperforms PSO for SSE-based document clustering when given 500 or more iterations, but neither metaheuristic is competitive with K-Means++ in objective value, cluster balance or runtime. For high-dimensional sparse text, swarm methods are better used to refine or hybridise with K-Means than to replace it. We release the corrected code and a Colab notebook so that these results can be reproduced.
+
+\begin{thebibliography}{99}
+\bibitem{lloyd1982} S.~Lloyd, \textquotedblleft{}Least squares quantization in PCM,\textquotedblright{} \emph{IEEE Trans. Inf. Theory}, vol.~28, no.~2, pp.~129--137, 1982.
+\bibitem{arthur2007} D.~Arthur and S.~Vassilvitskii, \textquotedblleft{}k-means++: The advantages of careful seeding,\textquotedblright{} in \emph{Proc. 18th ACM-SIAM SODA}, 2007, pp.~1027--1035.
+\bibitem{kennedy1995} J.~Kennedy and R.~Eberhart, \textquotedblleft{}Particle swarm optimization,\textquotedblright{} in \emph{Proc. ICNN'95}, vol.~4, 1995, pp.~1942--1948.
+\bibitem{shi1998} Y.~Shi and R.~Eberhart, \textquotedblleft{}A modified particle swarm optimizer,\textquotedblright{} in \emph{Proc. IEEE CEC}, 1998, pp.~69--73.
+\bibitem{vandermerwe2003} D.~W. van der Merwe and A.~P. Engelbrecht, \textquotedblleft{}Data clustering using particle swarm optimization,\textquotedblright{} in \emph{Proc. IEEE CEC}, 2003, pp.~215--220.
+\bibitem{mirjalili2014} S.~Mirjalili, S.~M. Mirjalili, and A.~Lewis, \textquotedblleft{}Grey wolf optimizer,\textquotedblright{} \emph{Adv. Eng. Softw.}, vol.~69, pp.~46--61, 2014.
+\bibitem{jiang2022} L.~Jiang, K.~Liu, and L.~Wu, \textquotedblleft{}Particle swarm optimization gray wolf fusion algorithm for solving the optimal solution of function,\textquotedblright{} \emph{J. Phys.: Conf. Ser.}, vol.~2216, no.~1, p.~012066, 2022.
+\bibitem{shahzad2017} N.~Singh and S.~B. Singh, \textquotedblleft{}Hybrid algorithm of particle swarm optimization and grey wolf optimizer for improving convergence performance,\textquotedblright{} \emph{J. Appl. Math.}, vol.~2017, Art.~no.~2030489, 2017.
+\bibitem{kushwah2018} Y.~S. Kushwah and R.~K. Shrivastava, \textquotedblleft{}Particle swarm optimization (PSO) inspired grey wolf optimization (GWO) algorithm,\textquotedblright{} \emph{Int. J. Math. Trends Technol.}, vol.~58, no.~2, pp.~135--149, 2018.
+\bibitem{koybasi2020} A.~K\"oyba\c{s}{\i} and \.{I}.~Yaz{\i}c{\i}, \textquotedblleft{}Solution of test problems with grey wolf optimization algorithm and comparison with particle swarm optimization,\textquotedblright{} \emph{Sakarya Univ. J. Sci.}, vol.~24, no.~6, pp.~1252--1264, 2020.
+\bibitem{rousseeuw1987} P.~J. Rousseeuw, \textquotedblleft{}Silhouettes: A graphical aid to the interpretation and validation of cluster analysis,\textquotedblright{} \emph{J. Comput. Appl. Math.}, vol.~20, pp.~53--65, 1987.
+\bibitem{davies1979} D.~L. Davies and D.~W. Bouldin, \textquotedblleft{}A cluster separation measure,\textquotedblright{} \emph{IEEE Trans. Pattern Anal. Mach. Intell.}, vol.~PAMI-1, no.~2, pp.~224--227, 1979.
+\bibitem{derrac2011} J.~Derrac, S.~Garc\'{\i}a, D.~Molina, and F.~Herrera, \textquotedblleft{}A practical tutorial on the use of nonparametric statistical tests as a methodology for comparing evolutionary and swarm intelligence algorithms,\textquotedblright{} \emph{Swarm Evol. Comput.}, vol.~1, no.~1, pp.~3--18, 2011.
+\bibitem{wolpert1997} D.~H. Wolpert and W.~G. Macready, \textquotedblleft{}No free lunch theorems for optimization,\textquotedblright{} \emph{IEEE Trans. Evol. Comput.}, vol.~1, no.~1, pp.~67--82, 1997.
+\end{thebibliography}
+
+\end{document}
