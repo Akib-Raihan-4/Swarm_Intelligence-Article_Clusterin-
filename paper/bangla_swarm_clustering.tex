@@ -1,0 +1,388 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage[hyphens]{url}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usetikzlibrary{patterns}
+\renewcommand{\algorithmicrequire}{\textbf{Input:}}
+\renewcommand{\algorithmicensure}{\textbf{Output:}}
+
+\begin{document}
+
+\title{Swarm Optimizers for Bangla News Clustering: Does the Text Representation Change the Verdict?}
+
+\author{\IEEEauthorblockN{Akib Raihan}
+\IEEEauthorblockA{\textit{Department of CSE} \\
+\textit{Independent University, Bangladesh}\\
+Dhaka, Bangladesh \\
+raihanakib062@gmail.com}
+\and
+\IEEEauthorblockN{Rafid Mhotasim Bapi}
+\IEEEauthorblockA{\textit{Department of CSE} \\
+\textit{Independent University, Bangladesh}\\
+Dhaka, Bangladesh \\
+rafidmhotasimbapi@gmail.com}
+\and
+\IEEEauthorblockN{Istiaq Ahmed}
+\IEEEauthorblockA{\textit{Department of CSE} \\
+\textit{Independent University, Bangladesh}\\
+Dhaka, Bangladesh \\
+mail@istiaqahmed.me}
+}
+
+\maketitle
+
+\begin{abstract}
+Swarm optimizers such as Particle Swarm Optimization (PSO) and the Grey Wolf Optimizer (GWO) are often proposed as replacements for K-Means in document clustering, but they have never been tested on Bangla text, and almost all earlier studies use TF-IDF features. We cluster two independent samples of Bangla news, from Prothom Alo and from the Potrika corpus (4,000 articles and eight topics each), using TF-IDF and three sentence encoders: LaBSE, multilingual E5 and a monolingual Bangla SBERT. Eight methods, including K-Means-seeded PSO and GWO hybrids, get the same budget of 30,000 evaluations over 20 paired runs. K-Means++ reaches the lowest objective in all eight settings. Plain swarms fail in different ways: on TF-IDF both collapse into one or two clusters, and on embeddings GWO puts more than 93\% of the articles into a single cluster while PSO stays balanced but recovers only part of the topic structure (NMI 0.21--0.30 against 0.48--0.64 for K-Means). The hybrids never improve on the K-Means solution they start from. The representation matters far more than the optimizer: multilingual E5 raises NMI from 0.46 to 0.64.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Bangla text clustering, particle swarm optimization, grey wolf optimizer, K-Means, sentence embeddings, low-resource languages
+\end{IEEEkeywords}
+
+\section{Introduction}
+Bangla is spoken by more than 230 million people, and Bangladeshi news portals publish thousands of articles every day. Grouping these articles by topic without labelled data is useful for news aggregation, archive search and media monitoring, yet Bangla still has far fewer tools and benchmarks than English~\cite{sen2022}. Most Bangla work on news is supervised classification; unsupervised clustering has received much less attention.
+
+For partitional clustering, the standard tool is K-Means~\cite{lloyd1982} with K-Means++ seeding~\cite{arthur2007}. Because K-Means only finds a local optimum, a long line of work replaces or wraps it with population-based metaheuristics such as Particle Swarm Optimization (PSO)~\cite{kennedy1995,vandermerwe2003,cui2005} and the Grey Wolf Optimizer (GWO)~\cite{mirjalili2014,rashaideh2020}. Comparative studies on English text report that these swarms beat K-Means~\cite{selvaraj2021}, but they almost always use sparse TF-IDF vectors, few runs and budgets that are not matched to the baseline~\cite{derrac2011}.
+
+Two things have changed since most of that work appeared. First, documents are now often represented by dense sentence embeddings from multilingual or language-specific transformers~\cite{reimers2019,feng2022,wang2024,deode2023}, and these vectors have a very different geometry from TF-IDF: a few hundred dense dimensions instead of thousands of mostly zero ones. Second, there is growing evidence that some metaphor-based optimisers, GWO in particular, owe part of their reported success to a bias towards the origin of the search space rather than to better search~\cite{niu2019,camacho2023,sorensen2015}. Whether a swarm helps may therefore depend on the representation it searches.
+
+We could not find any study that applies swarm-based clustering to Bangla text, nor one that tests PSO or GWO on transformer sentence embeddings against TF-IDF under a controlled budget. This paper fills that gap with two research questions:
+\begin{itemize}
+\item \textbf{RQ1.} With the same number of fitness evaluations, do PSO, GWO or their K-Means-seeded hybrids find better clusterings of Bangla news than K-Means++, in the clustering objective and in agreement with the editors' topic labels?
+\item \textbf{RQ2.} Does the answer change when the articles are represented by multilingual or Bangla sentence embeddings instead of TF-IDF, and which choice matters more for topic recovery: the optimiser or the representation?
+\end{itemize}
+Our contributions are:
+\begin{itemize}
+\item a controlled comparison of eight clustering methods (two K-Means++ baselines and six PSO/GWO variants) on two independent Bangla news corpora, Prothom Alo and Potrika, with 20 paired runs and an equal budget of 30{,}000 evaluations;
+\item the first comparison, to our knowledge, of swarm clustering on four representations of the same Bangla articles: TF-IDF, LaBSE, multilingual E5 and a monolingual Bangla SBERT;
+\item a statistical analysis (Friedman test, Holm-corrected Wilcoxon tests) together with external (NMI, ARI) and balance measures that expose degenerate solutions;
+\item a public GPU implementation that regenerates every number in this paper.\footnote{Code: \url{https://github.com/Akib-Raihan-4/Swarm_Intelligence-Article_Clusterin-}}
+\end{itemize}
+
+\section{Related Work}
+\textit{Swarm-based document clustering.} Van der Merwe and Engelbrecht~\cite{vandermerwe2003} encoded all $K$ centroids in one PSO particle, and Cui et al.~\cite{cui2005} applied this encoding to documents. Rashaideh et al.~\cite{rashaideh2020} adapted GWO to text clustering, and Selvaraj and Choi~\cite{selvaraj2021} compared PSO, GWO, the bat algorithm and K-Means on BBC Sport and 20 Newsgroups subsets. Hybrids that combine a global searcher with Lloyd steps are common~\cite{kao2008,vandermerwe2003}. All of these studies use English text and bag-of-words or TF-IDF features. Surveys of evolutionary clustering stress that conclusions depend strongly on the baseline and the evaluation budget~\cite{jain2010,derrac2011}.
+
+\textit{Critiques of metaphor-based optimisers.} S\"orensen~\cite{sorensen2015} and Camacho-Villal\'on et al.~\cite{camacho2023} argue that many recent metaheuristics, GWO included, repackage older ideas. Niu et al.~\cite{niu2019} showed that GWO's update rule pulls solutions towards the origin, which helps on benchmarks centred at zero. Normalised TF-IDF centroids lie close to the origin of a sparse space, whereas sentence embeddings are dense and their mean is far from zero, so the two representations give a natural test of this bias.
+
+\textit{Representations for clustering.} TF-IDF~\cite{salton1988} with unit-length rows remains a strong baseline for document clustering~\cite{dhillon2001}. Subakti et al.~\cite{subakti2022} found that BERT features beat TF-IDF with K-Means and deep clustering methods on English corpora, and BERTopic~\cite{grootendorst2022} clusters sentence embeddings for topic modelling. Sentence-BERT~\cite{reimers2019} made such embeddings cheap to compute; LaBSE~\cite{feng2022} and multilingual E5~\cite{wang2024} cover Bangla among many languages, and L3Cube's IndicSBERT project~\cite{deode2023} released a monolingual Bangla SBERT.
+
+\textit{Bangla news resources.} Bangla NLP has moved from rule-based methods to transformers such as BanglaBERT~\cite{bhattacharjee2022}, with news classification as one of the most studied tasks~\cite{sen2022}. Potrika~\cite{ahmad2022} provides 664{,}880 labelled articles from six portals, and a Prothom Alo archive with more than 400{,}000 articles is available on Hugging Face~\cite{prothomalo}. We use both, so that our findings do not rest on a single publisher.
+
+\section{Problem Formulation}
+Let $X=\{\mathbf{x}_1,\dots,\mathbf{x}_n\}\subset\mathbb{R}^d$ be the article vectors, each scaled to unit length. A candidate solution is a centroid matrix $M=[\boldsymbol{\mu}_1,\dots,\boldsymbol{\mu}_K]^\top\in\mathbb{R}^{K\times d}$. Each article joins its nearest centroid, giving clusters $C_1,\dots,C_K$, and the fitness to minimise is the within-cluster sum of squared errors
+\begin{equation}
+f(M)=\sum_{j=1}^{K}\sum_{\mathbf{x}_i\in C_j}\lVert\mathbf{x}_i-\boldsymbol{\mu}_j\rVert_2^2 .
+\label{eq:sse}
+\end{equation}
+A swarm agent encodes one $M$, so it searches a $Kd$-dimensional space: $40{,}000$ variables for TF-IDF and $6{,}144$ for 768-dimensional embeddings at $K=8$. We evaluate~\eqref{eq:sse} for the whole population at once using $\lVert\mathbf{x}-\boldsymbol{\mu}\rVert^2=\lVert\mathbf{x}\rVert^2-2\mathbf{x}^\top\boldsymbol{\mu}+\lVert\boldsymbol{\mu}\rVert^2$, which turns one population step into a single matrix product on the GPU.
+
+\section{Methods}
+\subsection{PSO and GWO}
+In PSO~\cite{kennedy1995,shi1998} each particle keeps a position $\mathbf{p}_i$, a velocity $\mathbf{v}_i$, its personal best $\mathbf{b}_i$ and the swarm best $\mathbf{g}$:
+\begin{align}
+\mathbf{v}_i &\leftarrow w_t\mathbf{v}_i + c_1\mathbf{r}_1\odot(\mathbf{b}_i-\mathbf{p}_i) + c_2\mathbf{r}_2\odot(\mathbf{g}-\mathbf{p}_i),\label{eq:pso}\\
+\mathbf{p}_i &\leftarrow \mathbf{p}_i+\mathbf{v}_i,\nonumber
+\end{align}
+with $\mathbf{r}_1,\mathbf{r}_2\sim U(0,1)^{K\times d}$, inertia $w_t$ falling linearly from $0.9$ to $0.4$, $c_1=c_2=1.5$, velocities clamped to 20\% of each feature's range and positions clipped to the data bounds.
+
+GWO~\cite{mirjalili2014} keeps the three best solutions found so far, $\alpha,\beta,\delta$, and moves each wolf $\mathbf{p}$ to the mean of three leader-guided points:
+\begin{equation}
+\mathbf{p}\leftarrow\tfrac{1}{3}\sum_{\ell\in\{\alpha,\beta,\delta\}}\big(\mathbf{p}_\ell-\mathbf{A}_\ell\odot\lvert\mathbf{C}_\ell\odot\mathbf{p}_\ell-\mathbf{p}\rvert\big),
+\label{eq:gwo}
+\end{equation}
+where $\mathbf{A}_\ell=2a\mathbf{r}_1-a$, $\mathbf{C}_\ell=2\mathbf{r}_2$ and $a$ falls linearly from 2 to 0. Leaders are re-ranked every iteration over the pack and the previous leaders, so the best solution is never lost.
+
+\subsection{Initialisation variants and hybrids}
+Each swarm comes in three variants. The plain versions (PSO, GWO) start every agent from $K$ distinct random articles. The seeded versions (PSO++, GWO++) start every agent from an independent K-Means++ seeding~\cite{arthur2007}, which isolates the effect of initialisation. The hybrids (PSO-KM, GWO-KM, Algorithm~\ref{alg:hybrid}) also replace one agent with a converged K-Means solution and apply $s=2$ Lloyd steps to the global best every $T_r=50$ iterations; the refined solution replaces the worst personal best (PSO) or competes for a leader slot (GWO). For a given seed, PSO and GWO of the same variant start from an identical population, so their difference comes only from the update rule.
+
+\begin{algorithm}[t]
+\caption{K-Means-seeded swarm clustering (PSO-KM / GWO-KM)}
+\label{alg:hybrid}
+\begin{algorithmic}[1]
+\Require data $X$, clusters $K$, agents $P$, iterations $T$, refinement period $T_r$, Lloyd steps $s$
+\Ensure best centroid matrix $M^\ast$
+\State $M_1,\dots,M_P \gets$ independent K-Means++ seedings of $X$
+\State $M_1 \gets \textsc{Lloyd}(M_1, 100)$ \Comment{one converged K-Means agent}
+\State evaluate $f(M_i)$ by~\eqref{eq:sse}; set personal bests / leaders and $M^\ast$
+\For{$t=1$ \textbf{to} $T$}
+  \State update every agent with~\eqref{eq:pso} (PSO) or~\eqref{eq:gwo} (GWO)
+  \State clip to data bounds; evaluate; update bests / leaders and $M^\ast$
+  \If{$t \bmod T_r = 0$}
+    \State $M' \gets \textsc{Lloyd}(M^\ast, s)$
+    \If{$f(M') < f(M^\ast)$} insert $M'$ into the swarm memory; $M^\ast\gets M'$ \EndIf
+  \EndIf
+\EndFor
+\State \Return $M^\ast$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Baselines and budget}
+K-Means++(10) is the usual default: ten K-Means++ starts, each refined by up to 100 Lloyd steps, keeping the solution with the lowest SSE. Every swarm uses $P=30$ agents for $T=1{,}000$ iterations, i.e.\ $30{,}000$ fitness evaluations. To give K-Means the same budget we also run K-Means++(B), $1{,}000$ starts of 30 Lloyd steps each. One Lloyd step on one solution counts as one evaluation, since it costs one assignment pass over the data.
+
+\section{Experimental Setup}
+\subsection{Corpora}
+Table~\ref{tab:data} summarises the two samples. From the validation split of the Prothom Alo archive~\cite{prothomalo} we keep eight topical sections (we drop the \emph{opinion} section, which is a genre rather than a topic). From the raw, non-augmented part of Potrika~\cite{ahmad2022} we use all eight categories. In both corpora we remove duplicate articles and articles shorter than 300 characters, then draw 500 articles per category at random (seed 0), giving balanced samples of 4{,}000 articles each. The labels are used only for evaluation.
+
+\begin{table}[t]
+\centering
+\caption{The two Bangla news samples}
+\label{tab:data}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{0.37\linewidth}>{\raggedright\arraybackslash}p{0.37\linewidth}@{}}
+\toprule
+ & Prothom Alo & Potrika\\
+\midrule
+Source & One national daily, Hugging Face (MIT) & Six portals, 2014--2020, Mendeley Data (CC BY 4.0)\\
+Articles & 4{,}000 (8 $\times$ 500) & 4{,}000 (8 $\times$ 500)\\
+Median length & 1,621 characters & 1,252 characters\\
+Categories & Bangladesh, Economy, Education, Entertainment, International, Life-style, Sports, Technology & Economy, Education, Entertainment, International, National, Politics, Sci.\ \& Tech., Sports\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Representations}
+Each article is the headline followed by the body. We build four representations of the same articles, all with unit-length rows (Table~\ref{tab:reps}). \emph{TF-IDF} uses the full article, tokens made of Bengali-script letters (digits removed), terms that occur in at least five and at most half of the articles, and the 5{,}000 most frequent of them. Bangla has no standard stop-word list in common toolkits, so the document-frequency cut-off takes its place. The three sentence encoders read the first 256 sub-word tokens, which covers the headline and the opening paragraphs; multilingual E5 receives its required ``passage:'' prefix.
+
+\begin{table}[t]
+\centering
+\caption{Representations (all L2-normalised)}
+\label{tab:reps}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llcl@{}}
+\toprule
+Name & Model & Dim. & Languages\\
+\midrule
+TF-IDF & word unigrams & 5{,}000 & --\\
+LaBSE & LaBSE~\cite{feng2022} & 768 & 109 incl.\ Bangla\\
+mE5 & mE5-base~\cite{wang2024} & 768 & $\sim$100 incl.\ Bangla\\
+BnSB & L3Cube Bangla SBERT~\cite{deode2023} & 768 & Bangla\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Protocol and statistics}
+We set $K=8$, the number of categories, and run every method 20 times on each of the eight corpus--representation pairs; run $i$ of every method uses seed $i$, so the samples are paired. We report SSE, normalised mutual information (NMI)~\cite{strehl2002} and the adjusted Rand index (ARI)~\cite{hubert1985} against the category labels, the cosine silhouette~\cite{rousseeuw1987}, and two balance measures: the number of clusters with at most two articles and the share of the largest cluster. For SSE we apply the Friedman test across the eight methods~\cite{friedman1937}, followed by two-sided Wilcoxon signed-rank tests~\cite{wilcoxon1945} on pre-planned pairs with Holm's correction~\cite{holm1979,derrac2011,demsar2006}. Everything runs in PyTorch on one NVIDIA T4 GPU in float32.
+
+\section{Results}
+\subsection{Objective value and topic recovery (RQ1)}
+Table~\ref{tab:nmi} gives the mean NMI of every method in all eight settings, and the SSE gap to the budget-matched K-Means baseline. K-Means++(B) reaches the lowest SSE in every setting and K-Means++(10) is never more than 0.13\% behind it. The hybrids come next, 0.2--0.6\% above K-Means++(B). The plain swarms are far behind: 6--9\% above it on TF-IDF and 29--52\% above it on the sentence embeddings.
+
+\begin{table*}[t]
+\centering
+\caption{Topic recovery and objective value over 20 paired runs ($K=8$). Top: mean NMI with the category labels (best per column in bold). Bottom: mean SSE gap to K-Means++(B) in percent (lower is better; K-Means++(B) has the lowest SSE in every column). BnSB: Bangla SBERT.}
+\label{tab:nmi}
+\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}l cccc cccc@{}}
+\toprule
+ & \multicolumn{4}{c}{Prothom Alo} & \multicolumn{4}{c}{Potrika}\\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}
+Method & TF-IDF & LaBSE & mE5 & BnSB & TF-IDF & LaBSE & mE5 & BnSB\\
+\midrule
+\multicolumn{9}{@{}l}{\emph{NMI}}\\
+K-Means++(10) & 0.457 & \textbf{0.577} & \textbf{0.643} & 0.543 & 0.459 & 0.534 & \textbf{0.630} & 0.482 \\
+K-Means++(B) & \textbf{0.502} & 0.553 & 0.610 & \textbf{0.545} & 0.458 & 0.533 & 0.627 & 0.486 \\
+\midrule
+PSO & 0.002 & 0.234 & 0.258 & 0.279 & 0.000 & 0.210 & 0.223 & 0.296 \\
+GWO & 0.047 & 0.002 & 0.002 & 0.020 & 0.026 & 0.007 & 0.016 & 0.058 \\
+PSO++ & 0.001 & 0.240 & 0.246 & 0.283 & 0.000 & 0.208 & 0.272 & 0.298 \\
+GWO++ & 0.050 & 0.002 & 0.001 & 0.002 & 0.031 & 0.003 & 0.018 & 0.056 \\
+\midrule
+PSO-KM & 0.447 & 0.551 & 0.617 & 0.530 & \textbf{0.467} & \textbf{0.538} & 0.611 & \textbf{0.486} \\
+GWO-KM & 0.447 & 0.551 & 0.617 & 0.530 & 0.466 & 0.538 & 0.611 & 0.486 \\
+\midrule
+\multicolumn{9}{@{}l}{\emph{SSE gap to K-Means++(B) (\%)}}\\
+K-Means++(10) & 0.1 & 0.0 & 0.0 & 0.0 & 0.1 & 0.0 & 0.0 & 0.0 \\
+PSO & 8.5 & 46.6 & 50.7 & 50.4 & 7.3 & 45.8 & 50.6 & 50.3 \\
+GWO & 7.3 & 34.6 & 41.3 & 29.3 & 6.3 & 33.6 & 41.3 & 30.0 \\
+PSO++ & 8.4 & 46.2 & 51.1 & 50.4 & 7.2 & 46.2 & 51.3 & 50.4 \\
+GWO++ & 7.3 & 34.4 & 41.4 & 29.7 & 6.3 & 34.1 & 41.9 & 30.0 \\
+\midrule
+PSO-KM & 0.5 & 0.3 & 0.3 & 0.5 & 0.2 & 0.4 & 0.4 & 0.2 \\
+GWO-KM & 0.5 & 0.3 & 0.3 & 0.5 & 0.2 & 0.4 & 0.4 & 0.2 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+In topic recovery the K-Means baselines and the two hybrids form one group. Within each column their NMI values lie within 0.06 of each other, and the hybrids are best in three of the eight columns by a margin of less than 0.01. The plain swarms are much worse. On TF-IDF, PSO and PSO++ reach NMI below 0.003 and GWO stays below 0.06. On the embeddings PSO does better, at 0.21--0.30, still well below the 0.48--0.64 that K-Means reaches with the same vectors, and GWO falls to 0.001--0.06.
+
+A lower SSE does not always mean better topics. With LaBSE and mE5 on Prothom Alo, K-Means++(B) has a lower SSE than K-Means++(10) but a lower NMI (0.553 vs.\ 0.577 and 0.610 vs.\ 0.643). Spending more of the budget on the objective does not buy better agreement with the editors' categories once the solution is already close to a good local optimum.
+
+Table~\ref{tab:stats} gives the statistical tests. The Friedman test rejects equal performance in every setting ($p<10^{-24}$). GWO reaches a lower SSE than PSO in every run of every setting except Potrika with mE5, where it wins 18 of 20 runs. Seeding the plain swarms with K-Means++ makes no significant difference to GWO in any setting (Holm-adjusted $p\ge0.19$). The hybrids lose to K-Means++(10) on SSE in 85--100\% of the runs, and every one of these differences is significant.
+
+\begin{table}[t]
+\centering
+\caption{Statistical tests on SSE (20 paired runs). Friedman: all eight methods. Pairs: two-sided Wilcoxon signed-rank tests, Holm-adjusted over eight planned pairs; W: \% of runs in which the first-named method has the lower SSE.}
+\label{tab:stats}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}l c cc cc@{}}
+\toprule
+ & & \multicolumn{2}{c}{GWO vs PSO} & \multicolumn{2}{c}{GWO-KM vs KM++(10)}\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+Rep. & Friedman $p$ & $p_{\mathrm{Holm}}$ & W & $p_{\mathrm{Holm}}$ & W\\
+\midrule
+\multicolumn{6}{@{}l}{\emph{Prothom Alo}}\\
+TF-IDF & $<$1e-4 & $<$1e-4 & 100 & $<$1e-4 & 0 \\
+LaBSE & $<$1e-4 & $<$1e-4 & 100 & 3e-4 & 15 \\
+mE5 & $<$1e-4 & $<$1e-4 & 100 & $<$1e-4 & 5 \\
+BnSB & $<$1e-4 & $<$1e-4 & 100 & $<$1e-4 & 10 \\
+\multicolumn{6}{@{}l}{\emph{Potrika}}\\
+TF-IDF & $<$1e-4 & $<$1e-4 & 100 & $<$1e-4 & 5 \\
+LaBSE & $<$1e-4 & $<$1e-4 & 100 & 4e-4 & 15 \\
+mE5 & $<$1e-4 & $<$1e-4 & 90 & $<$1e-4 & 5 \\
+BnSB & $<$1e-4 & $<$1e-4 & 100 & $<$1e-4 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{How the plain swarms fail}
+The GWO result in Table~\ref{tab:stats} looks good until one checks the partitions it produces. Table~\ref{tab:bal} shows that on all three embeddings GWO leaves on average only 2.3--3.6 of the eight clusters non-empty and puts 94--99.9\% of the articles into the largest one. Its lower SSE therefore comes from an almost trivial solution, not from better clustering. PSO behaves differently on the two kinds of features. On TF-IDF it collapses even more than GWO (1.3--1.5 non-empty clusters), while on the embeddings it keeps all eight clusters, with the largest holding 26--48\% of the articles. This is why PSO has a higher SSE but a much better NMI than GWO on the embeddings.
+
+\begin{table}[t]
+\centering
+\caption{Cluster balance: share of articles in the largest cluster (\%) / number of non-empty clusters out of 8 (means over 20 runs). In a balanced partition of these samples each cluster holds 12.5\%.}
+\label{tab:bal}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}l cccc@{}}
+\toprule
+Rep. & KM++(10) & PSO & GWO & GWO-KM\\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Prothom Alo}}\\
+TF-IDF & 31 / 8.0 & 100 / 1.4 & 96 / 5.8 & 28 / 8.0 \\
+LaBSE & 18 / 8.0 & 35 / 8.0 & 100 / 2.2 & 18 / 8.0 \\
+mE5 & 18 / 8.0 & 48 / 8.0 & 100 / 2.6 & 20 / 8.0 \\
+BnSB & 20 / 8.0 & 27 / 8.0 & 99 / 3.5 & 19 / 8.0 \\
+\multicolumn{5}{@{}l}{\emph{Potrika}}\\
+TF-IDF & 31 / 8.0 & 100 / 1.4 & 97 / 4.5 & 27 / 8.0 \\
+LaBSE & 17 / 8.0 & 35 / 8.0 & 100 / 3.0 & 20 / 8.0 \\
+mE5 & 19 / 8.0 & 46 / 8.0 & 99 / 3.1 & 20 / 8.0 \\
+BnSB & 16 / 8.0 & 26 / 8.0 & 94 / 3.5 & 17 / 8.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Fig.~\ref{fig:conv} shows the search on Prothom Alo with mE5. PSO improves for about 650 iterations and then stalls at an SSE about 50\% above K-Means. GWO barely moves for the first half of the run and makes most of its progress in the last 300 iterations, when its step-size parameter $a$ approaches zero and the pack contracts around its leaders. The hybrids are flat: in all 20 runs neither PSO nor GWO ever found a better solution than the converged K-Means agent placed in its initial population, so every gain over a random swarm comes from that agent and from the periodic Lloyd steps. PSO-KM and GWO-KM also have identical mean SSE in every setting, which suggests the same holds in the other seven.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.93\linewidth, height=5.2cm, xlabel={Iteration}, ylabel={Best SSE (mean)}, xmin=0, xmax=1000,
+  legend columns=3, legend style={font=\scriptsize, at={(0.5,-0.3)}, anchor=north, cells={anchor=west}, /tikz/every even column/.append style={column sep=3pt}},
+  tick label style={font=\footnotesize}, label style={font=\footnotesize}, grid=major, grid style={gray!20}]
+\addplot[black, thick, dashed, mark=o, mark size=1.2pt, mark repeat=4] coordinates {(50,1240.30) (100,1240.30) (150,1240.30) (200,1240.30) (250,1239.80) (300,1239.50) (350,1218.40) (400,1206.30) (450,1194.20) (500,1181.90) (550,1173.20) (600,1167.90) (650,1165.80) (700,1165.40) (750,1165.20) (800,1165.20) (850,1165.20) (900,1165.20) (950,1165.20) (1000,1165.20)};
+\addlegendentry{PSO}
+\addplot[black, thick, dashed, mark=square, mark size=1.2pt, mark repeat=4] coordinates {(50,1436.80) (100,1436.80) (150,1436.80) (200,1436.80) (250,1436.80) (300,1435.50) (350,1434.20) (400,1432.70) (450,1430.00) (500,1425.80) (550,1419.20) (600,1407.50) (650,1383.50) (700,1338.70) (750,1291.40) (800,1242.00) (850,1190.90) (900,1145.10) (950,1107.80) (1000,1092.00)};
+\addlegendentry{GWO}
+\addplot[black, thick, dotted, mark=o, mark size=1.2pt, mark repeat=4] coordinates {(50,1245.60) (100,1245.60) (150,1245.60) (200,1245.60) (250,1245.10) (300,1243.90) (350,1220.50) (400,1211.10) (450,1197.70) (500,1184.30) (550,1175.10) (600,1169.90) (650,1168.20) (700,1167.90) (750,1167.80) (800,1167.80) (850,1167.80) (900,1167.80) (950,1167.80) (1000,1167.80)};
+\addlegendentry{PSO++}
+\addplot[black, thick, dotted, mark=square, mark size=1.2pt, mark repeat=4] coordinates {(50,1444.00) (100,1444.00) (150,1444.00) (200,1444.00) (250,1444.00) (300,1443.50) (350,1440.10) (400,1437.70) (450,1435.90) (500,1429.80) (550,1420.30) (600,1401.70) (650,1374.40) (700,1338.70) (750,1296.60) (800,1244.80) (850,1194.90) (900,1147.40) (950,1109.60) (1000,1093.40)};
+\addlegendentry{GWO++}
+\addplot[black, thick, solid, mark=*, mark size=1.2pt, mark repeat=4] coordinates {(50,775.60) (100,775.60) (150,775.60) (200,775.60) (250,775.60) (300,775.60) (350,775.60) (400,775.60) (450,775.60) (500,775.60) (550,775.60) (600,775.60) (650,775.60) (700,775.60) (750,775.60) (800,775.60) (850,775.60) (900,775.60) (950,775.60) (1000,775.60)};
+\addlegendentry{PSO-KM}
+\addplot[black, thick, solid, mark=square*, mark size=1.2pt, mark repeat=4] coordinates {(50,775.60) (100,775.60) (150,775.60) (200,775.60) (250,775.60) (300,775.60) (350,775.60) (400,775.60) (450,775.60) (500,775.60) (550,775.60) (600,775.60) (650,775.60) (700,775.60) (750,775.60) (800,775.60) (850,775.60) (900,775.60) (950,775.60) (1000,775.60)};
+\addlegendentry{GWO-KM}
+\addplot[gray, thick, dashdotted] coordinates {(50,773.27) (1000,773.27)};
+\addlegendentry{K-Means++(10)}
+\addplot[gray, very thick] coordinates {(50,773.05) (1000,773.05)};
+\addlegendentry{K-Means++(B)}
+\end{axis}
+\end{tikzpicture}
+\caption{Mean best-so-far SSE on Prothom Alo with mE5 embeddings (20 runs). The horizontal lines are the two K-Means++ baselines.}
+\label{fig:conv}
+\end{figure}
+
+\subsection{Effect of the representation (RQ2)}
+Fig.~\ref{fig:nmi} shows that the representation changes the result much more than the optimizer does. For K-Means++(10), replacing TF-IDF with mE5 raises NMI from 0.457 to 0.643 on Prothom Alo and from 0.459 to 0.630 on Potrika, and ARI from 0.29 to 0.59 and from 0.31 to 0.57. That gain of about 0.18 NMI is three to four times larger than any difference among K-Means and the hybrids within one representation. mE5 is the best encoder on both corpora, LaBSE is second, and the monolingual Bangla SBERT is the weakest of the three (NMI 0.54 and 0.48), although it still beats TF-IDF.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\linewidth, height=3.9cm, ybar, bar width=4pt, ymin=0, ymax=0.75, ylabel={NMI}, symbolic x coords={TF-IDF,LaBSE,mE5,BnSB}, xtick=data, enlarge x limits=0.15, tick label style={font=\footnotesize}, label style={font=\footnotesize}, title style={font=\footnotesize, yshift=-1ex}, ymajorgrids, grid style={gray!20}, title={(a) Prothom Alo}, legend columns=4, legend style={font=\scriptsize, at={(0.5,1.3)}, anchor=south, /tikz/every even column/.append style={column sep=4pt}}]
+\addplot[draw=black, fill=black] coordinates {(TF-IDF,0.457) (LaBSE,0.577) (mE5,0.643) (BnSB,0.543)};
+\addplot[draw=black, fill=gray!60] coordinates {(TF-IDF,0.447) (LaBSE,0.551) (mE5,0.617) (BnSB,0.530)};
+\addplot[draw=black, fill=white] coordinates {(TF-IDF,0.002) (LaBSE,0.234) (mE5,0.258) (BnSB,0.279)};
+\addplot[draw=black, pattern=north east lines] coordinates {(TF-IDF,0.047) (LaBSE,0.002) (mE5,0.002) (BnSB,0.020)};
+\legend{K-Means++(10), GWO-KM, PSO, GWO}
+\end{axis}
+\end{tikzpicture}\\[1mm]
+\begin{tikzpicture}
+\begin{axis}[width=\linewidth, height=3.9cm, ybar, bar width=4pt, ymin=0, ymax=0.75, ylabel={NMI}, symbolic x coords={TF-IDF,LaBSE,mE5,BnSB}, xtick=data, enlarge x limits=0.15, tick label style={font=\footnotesize}, label style={font=\footnotesize}, title style={font=\footnotesize, yshift=-1ex}, ymajorgrids, grid style={gray!20}, title={(b) Potrika}]
+\addplot[draw=black, fill=black] coordinates {(TF-IDF,0.459) (LaBSE,0.534) (mE5,0.630) (BnSB,0.482)};
+\addplot[draw=black, fill=gray!60] coordinates {(TF-IDF,0.466) (LaBSE,0.538) (mE5,0.611) (BnSB,0.486)};
+\addplot[draw=black, fill=white] coordinates {(TF-IDF,0.000) (LaBSE,0.210) (mE5,0.223) (BnSB,0.296)};
+\addplot[draw=black, pattern=north east lines] coordinates {(TF-IDF,0.026) (LaBSE,0.007) (mE5,0.016) (BnSB,0.058)};
+\end{axis}
+\end{tikzpicture}
+\caption{Mean NMI by representation (20 runs). The representation changes NMI far more than the choice among K-Means and the hybrid; the plain swarms trail on every representation.}
+\label{fig:nmi}
+\end{figure}
+
+The representation also changes how the swarms fail, but it does not change the verdict. On TF-IDF neither swarm finds a usable partition. On the embeddings PSO at least spreads the articles over all clusters, while GWO collapses. In no setting does a swarm, with or without seeding, come close to K-Means. Cost points the same way: one K-Means++(10) run takes 0.1~s on the embeddings and 0.5~s on TF-IDF, against 1.1--1.4~s and 4.3--5.8~s for a swarm run of 30{,}000 evaluations.
+
+\section{Discussion}
+\subsection{Why the swarms struggle}
+The centroid encoding gives each agent 6{,}144 to 40{,}000 variables, but SSE has a very particular structure: given an assignment, the best centroids are simply the cluster means. Lloyd's algorithm uses this directly, while PSO and GWO treat the objective as a black box and spend their budget on random perturbations in a huge space. Thirty agents cannot cover that space, so they settle on solutions in which most centroids are left without any articles.
+
+The two optimisers settle in different places, and the geometry of the vectors helps to explain why. Normalised TF-IDF vectors are sparse and nearly orthogonal, so their mean is close to the origin. Transformer embeddings, in contrast, are known to be anisotropic~\cite{ethayarajh2019}: they share a strong common direction, so the mean of unit-length embeddings lies far from the origin. A single centroid near that mean already gives a moderate SSE. GWO's update contracts the pack towards its leaders and, as Niu et al.~\cite{niu2019} showed, carries a bias that pulls solutions towards the origin; centroids that drift there lose all their articles to the one centroid that stays near the data. The result is the near-single-cluster solution we observe in every embedding setting. PSO has no such contraction and keeps its centroids spread out, but it stalls early, well before reaching a good partition. We did not test the origin hypothesis directly, for example by centring the data, so we offer it as a likely explanation rather than a proven one.
+
+\subsection{Practical advice}
+For Bangla news, the choice of encoder is the decision that matters. With multilingual E5 and plain K-Means++, ten restarts gave NMI 0.64 and 0.63 on two corpora from different publishers in about a tenth of a second on a GPU. The hybrids reproduce K-Means results at more than ten times the cost, and the plain swarms are not usable as clustering engines. Low SSE alone is also a poor signal of quality: GWO's lower SSE than PSO came from degenerate solutions, and reports of swarm clustering should include balance measures or external indices.
+
+\subsection{Limitations}
+We used one value of $K$, equal to the number of labelled categories, and one setting of the swarm parameters; other values could change the plain swarms' results, although the size of the gaps makes a reversal unlikely. The category labels are editorial sections, which overlap: \emph{Bangladesh} and \emph{National} cover many stories that could also be filed under politics, economy or education, so even a perfect clustering of topics would not reach NMI 1. The encoders saw only the first 256 tokens of each article. We did not tune or fine-tune the encoders, and we did not test newer swarm variants or clustering methods built for embeddings, such as density-based clustering after dimensionality reduction~\cite{grootendorst2022}; these are natural next steps.
+
+\section{Conclusion}
+We have presented the first study, to our knowledge, of swarm-based clustering for Bangla text, and the first to compare PSO and GWO on TF-IDF and on transformer sentence embeddings of the same articles. On two Bangla news corpora, with 20 paired runs and an equal budget of evaluations, K-Means++ reached the lowest SSE in every setting, and the K-Means-seeded hybrids matched its topic recovery only because the swarm never improved on its K-Means agent. Plain PSO and GWO failed on both kinds of features, in different ways: both collapsed on TF-IDF, and GWO collapsed on embeddings while PSO stayed balanced but inaccurate. The representation mattered far more than the optimizer, with multilingual E5 lifting NMI by about 0.18 over TF-IDF. For practitioners working with Bangla news, we recommend a good multilingual sentence encoder with plain K-Means++; for researchers, we recommend reporting cluster balance and external indices whenever a metaheuristic is claimed to beat K-Means.
+
+\begin{thebibliography}{99}
+\bibitem{sen2022} O.~Sen \emph{et al.}, ``Bangla natural language processing: A comprehensive analysis of classical, machine learning, and deep learning-based methods,'' \emph{IEEE Access}, vol.~10, pp.~38999--39044, 2022.
+\bibitem{lloyd1982} S.~Lloyd, ``Least squares quantization in PCM,'' \emph{IEEE Trans. Inf. Theory}, vol.~28, no.~2, pp.~129--137, 1982.
+\bibitem{arthur2007} D.~Arthur and S.~Vassilvitskii, ``k-means++: The advantages of careful seeding,'' in \emph{Proc. 18th Annu. ACM-SIAM Symp. Discrete Algorithms (SODA)}, 2007, pp.~1027--1035.
+\bibitem{kennedy1995} J.~Kennedy and R.~Eberhart, ``Particle swarm optimization,'' in \emph{Proc. ICNN'95 -- Int. Conf. Neural Netw.}, vol.~4, 1995, pp.~1942--1948.
+\bibitem{vandermerwe2003} D.~W. van der Merwe and A.~P. Engelbrecht, ``Data clustering using particle swarm optimization,'' in \emph{Proc. IEEE Congr. Evol. Comput. (CEC)}, 2003, pp.~215--220.
+\bibitem{cui2005} X.~Cui, T.~E. Potok, and P.~Palathingal, ``Document clustering using particle swarm optimization,'' in \emph{Proc. IEEE Swarm Intell. Symp. (SIS)}, 2005, pp.~185--191.
+\bibitem{mirjalili2014} S.~Mirjalili, S.~M. Mirjalili, and A.~Lewis, ``Grey wolf optimizer,'' \emph{Adv. Eng. Softw.}, vol.~69, pp.~46--61, 2014.
+\bibitem{rashaideh2020} H.~Rashaideh \emph{et al.}, ``A grey wolf optimizer for text document clustering,'' \emph{J. Intell. Syst.}, vol.~29, no.~1, pp.~814--830, 2020, doi: 10.1515/jisys-2018-0194.
+\bibitem{selvaraj2021} S.~Selvaraj and E.~Choi, ``Swarm intelligence algorithms in text document clustering with various benchmarks,'' \emph{Sensors}, vol.~21, no.~9, Art. no.~3196, 2021.
+\bibitem{derrac2011} J.~Derrac, S.~Garc\'{\i}a, D.~Molina, and F.~Herrera, ``A practical tutorial on the use of nonparametric statistical tests as a methodology for comparing evolutionary and swarm intelligence algorithms,'' \emph{Swarm Evol. Comput.}, vol.~1, no.~1, pp.~3--18, 2011.
+\bibitem{reimers2019} N.~Reimers and I.~Gurevych, ``Sentence-BERT: Sentence embeddings using Siamese BERT-networks,'' in \emph{Proc. EMNLP-IJCNLP}, 2019, pp.~3982--3992.
+\bibitem{feng2022} F.~Feng, Y.~Yang, D.~Cer, N.~Arivazhagan, and W.~Wang, ``Language-agnostic BERT sentence embedding,'' in \emph{Proc. 60th Annu. Meeting Assoc. Comput. Linguistics (ACL)}, 2022, pp.~878--891.
+\bibitem{wang2024} L.~Wang, N.~Yang, X.~Huang, L.~Yang, R.~Majumder, and F.~Wei, ``Multilingual E5 text embeddings: A technical report,'' arXiv:2402.05672, 2024.
+\bibitem{deode2023} S.~Deode, J.~Gadre, A.~Kajale, A.~Joshi, and R.~Joshi, ``L3Cube-IndicSBERT: A simple approach for learning cross-lingual sentence representations using multilingual BERT,'' in \emph{Proc. 37th Pacific Asia Conf. Lang., Inf. Comput. (PACLIC)}, 2023, pp.~154--163.
+\bibitem{niu2019} P.~Niu, S.~Niu, N.~Liu, and L.~Chang, ``The defect of the grey wolf optimization algorithm and its verification method,'' \emph{Knowl.-Based Syst.}, vol.~171, pp.~37--43, 2019.
+\bibitem{camacho2023} C.~L. Camacho-Villal\'on, M.~Dorigo, and T.~St\"utzle, ``Exposing the grey wolf, moth-flame, whale, firefly, bat, and antlion algorithms: Six misleading optimization techniques inspired by bestial metaphors,'' \emph{Int. Trans. Oper. Res.}, vol.~30, no.~6, pp.~2945--2971, 2023.
+\bibitem{sorensen2015} K.~S\"orensen, ``Metaheuristics---the metaphor exposed,'' \emph{Int. Trans. Oper. Res.}, vol.~22, no.~1, pp.~3--18, 2015.
+\bibitem{kao2008} Y.-T. Kao, E.~Zahara, and I.-W. Kao, ``A hybridized approach to data clustering,'' \emph{Expert Syst. Appl.}, vol.~34, no.~3, pp.~1754--1762, 2008.
+\bibitem{jain2010} A.~K. Jain, ``Data clustering: 50 years beyond K-means,'' \emph{Pattern Recognit. Lett.}, vol.~31, no.~8, pp.~651--666, 2010.
+\bibitem{salton1988} G.~Salton and C.~Buckley, ``Term-weighting approaches in automatic text retrieval,'' \emph{Inf. Process. Manage.}, vol.~24, no.~5, pp.~513--523, 1988.
+\bibitem{dhillon2001} I.~S. Dhillon and D.~S. Modha, ``Concept decompositions for large sparse text data using clustering,'' \emph{Mach. Learn.}, vol.~42, no.~1--2, pp.~143--175, 2001.
+\bibitem{subakti2022} A.~Subakti, H.~Murfi, and N.~Hariadi, ``The performance of BERT as data representation of text clustering,'' \emph{J. Big Data}, vol.~9, 2022, doi: 10.1186/s40537-022-00564-9.
+\bibitem{grootendorst2022} M.~Grootendorst, ``BERTopic: Neural topic modeling with a class-based TF-IDF procedure,'' arXiv:2203.05794, 2022.
+\bibitem{bhattacharjee2022} A.~Bhattacharjee \emph{et al.}, ``BanglaBERT: Language model pretraining and benchmarks for low-resource language understanding evaluation in Bangla,'' in \emph{Findings Assoc. Comput. Linguistics: NAACL}, 2022, pp.~1318--1327.
+\bibitem{ahmad2022} I.~Ahmad, F.~AlQurashi, and R.~Mehmood, ``Potrika: Raw and balanced newspaper datasets in the Bangla language with eight topics and five attributes,'' arXiv:2210.09389, 2022. Data: doi: 10.17632/v362rp78dc.4.
+\bibitem{ethayarajh2019} K.~Ethayarajh, ``How contextual are contextualized word representations? Comparing the geometry of BERT, ELMo, and GPT-2 embeddings,'' in \emph{Proc. EMNLP-IJCNLP}, 2019, pp.~55--65.
+\bibitem{prothomalo} ``Bangla newspaper dataset (Prothom Alo),'' Hugging Face Datasets, \url{https://huggingface.co/datasets/zabir-nabil/bangla_newspaper_dataset}, accessed Dec. 2026.
+\bibitem{shi1998} Y.~Shi and R.~Eberhart, ``A modified particle swarm optimizer,'' in \emph{Proc. IEEE Int. Conf. Evol. Comput.}, 1998, pp.~69--73.
+\bibitem{strehl2002} A.~Strehl and J.~Ghosh, ``Cluster ensembles---A knowledge reuse framework for combining multiple partitions,'' \emph{J. Mach. Learn. Res.}, vol.~3, pp.~583--617, 2002.
+\bibitem{hubert1985} L.~Hubert and P.~Arabie, ``Comparing partitions,'' \emph{J. Classif.}, vol.~2, no.~1, pp.~193--218, 1985.
+\bibitem{rousseeuw1987} P.~J. Rousseeuw, ``Silhouettes: A graphical aid to the interpretation and validation of cluster analysis,'' \emph{J. Comput. Appl. Math.}, vol.~20, pp.~53--65, 1987.
+\bibitem{friedman1937} M.~Friedman, ``The use of ranks to avoid the assumption of normality implicit in the analysis of variance,'' \emph{J. Amer. Statist. Assoc.}, vol.~32, no.~200, pp.~675--701, 1937.
+\bibitem{wilcoxon1945} F.~Wilcoxon, ``Individual comparisons by ranking methods,'' \emph{Biometrics Bull.}, vol.~1, no.~6, pp.~80--83, 1945.
+\bibitem{holm1979} S.~Holm, ``A simple sequentially rejective multiple test procedure,'' \emph{Scand. J. Statist.}, vol.~6, no.~2, pp.~65--70, 1979.
+\bibitem{demsar2006} J.~Dem\v{s}ar, ``Statistical comparisons of classifiers over multiple data sets,'' \emph{J. Mach. Learn. Res.}, vol.~7, pp.~1--30, 2006.
+\end{thebibliography}
+
+\end{document}
