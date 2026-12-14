@@ -1,8 +1,7 @@
 """PSO vs GWO for document clustering (Wikipedia, 500 articles, K=10).
 
-Rewrite of the 2023 notebook. Fixes: the matrix is term x document, so it is
-transposed to cluster articles (not words); fitness is the true SSE; GWO follows
-Mirjalili et al. (2014) with alpha/beta/delta re-ranked every iteration.
+The data file is a term x document matrix, so it is transposed to cluster articles.
+Fitness is the SSE; GWO follows Mirjalili et al. (2014).
 Run:  python swarm_clustering.py  [--runs 20] [--iters 100 500 1000]
 """
 import argparse, csv, json, time

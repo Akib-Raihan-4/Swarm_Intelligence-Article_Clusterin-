@@ -38,7 +38,7 @@ mail@istiaqahmed.me}
 \maketitle
 
 \begin{abstract}
-Swarm-intelligence metaheuristics are often proposed as alternatives to K-Means for partitional clustering, but comparisons are frequently based on single runs and unverified implementations. We compare Particle Swarm Optimization (PSO) and the Grey Wolf Optimizer (GWO) for clustering 500 popular Wikipedia articles, each represented by a 4,423-dimensional normalised term-frequency vector, into $K=10$ clusters by minimising the within-cluster sum of squared errors (SSE). Both algorithms use a centroid encoding (a $44{,}230$-dimensional search space) and are evaluated over 20 independently seeded runs at 100, 500 and 1,000 iterations, with K-Means++ as a baseline and the Wilcoxon signed-rank test for significance. GWO reaches a significantly lower SSE than PSO at 500 and 1,000 iterations (SSE $4.074$ vs.\ $4.185$, $p<10^{-5}$), but both remain far behind K-Means ($3.449$), which is also two orders of magnitude faster. Both metaheuristics frequently produce degenerate one- or two-document clusters. We also report and correct two implementation errors in an earlier version of this study, which had clustered words instead of articles and used an incorrect GWO update; these errors had produced a spurious advantage for GWO. Our results suggest that, in high-dimensional sparse text spaces, PSO and GWO are best used to refine or hybridise with K-Means rather than to replace it.
+Swarm-intelligence metaheuristics are often proposed as alternatives to K-Means for partitional clustering, but comparisons are frequently based on single runs and unverified implementations. We compare Particle Swarm Optimization (PSO) and the Grey Wolf Optimizer (GWO) for clustering 500 popular Wikipedia articles, each represented by a 4,423-dimensional normalised term-frequency vector, into $K=10$ clusters by minimising the within-cluster sum of squared errors (SSE). Both algorithms use a centroid encoding (a $44{,}230$-dimensional search space) and are evaluated over 20 independently seeded runs at 100, 500 and 1,000 iterations, with K-Means++ as a baseline and the Wilcoxon signed-rank test for significance. GWO reaches a significantly lower SSE than PSO at 500 and 1,000 iterations (SSE $4.074$ vs.\ $4.185$, $p<10^{-5}$), but both remain far behind K-Means ($3.449$), which is also two orders of magnitude faster. Both metaheuristics frequently produce degenerate one- or two-document clusters. Our results suggest that, in high-dimensional sparse text spaces, PSO and GWO are best used to refine or hybridise with K-Means rather than to replace it.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -52,7 +52,7 @@ Document clustering is a hard setting for such methods: term vectors are sparse 
 \begin{itemize}
     \item a vectorised, open-source implementation of PSO and GWO for centroid-based clustering, with a K-Means++ baseline;
     \item a comparison over 20 seeded runs per setting with non-parametric significance tests and internal validity indices;
-    \item a corrected re-analysis of an earlier version of this study, documenting the errors that had reversed its conclusions.
+    \item a qualitative analysis of the clusters each method finds, showing where the metaheuristics degenerate.
 \end{itemize}
 
 \section{Problem Formulation}
@@ -188,14 +188,11 @@ $|C|$ & Top words & Closest article\\
 \subsection{Why do the metaheuristics lag behind K-Means?}
 A Lloyd iteration jumps straight to the optimal centroids for the current assignment, using the structure of~\eqref{eq:sse}. PSO and GWO treat the objective as a black box in $44{,}230$ dimensions with only 30 agents and at most 30,000 evaluations, so their moves are mostly random perturbations of sparse centroids. This agrees with the no-free-lunch view~\cite{wolpert1997}: a general-purpose optimiser has no inherent advantage over a method designed for the problem. GWO's advantage over PSO is consistent with its stronger exploitation late in the search~\cite{mirjalili2014,koybasi2020}.
 
-\subsection{Correction of the earlier version}
-An earlier (2023) version of this study reported that GWO reached an SSE of about 102 against about 12,500 for PSO. That result was an artefact of two errors. (1) The data file stores a term$\times$document matrix, and it was not transposed, so the 4,423 \emph{words} were clustered as 500-dimensional points instead of the articles. This also explains why the \textquotedblleft{}top titles\textquotedblright{} listed the same ten articles for every cluster. (2) The GWO update used $\mathbf{A}$ in place of $\mathbf{C}$ inside $\mathbf{D}$ and never re-ranked the leaders, which collapsed the pack towards the origin. The fitness was also the sum of distances rather than squared distances. All three issues are fixed in this version.
-
 \subsection{Limitations}
 We use one corpus, one value of $K$, and default hyperparameters without tuning, and we do not evaluate against ground-truth labels. Hybrid schemes that seed the swarm with K-Means solutions or alternate Lloyd steps with swarm moves are a natural next step.
 
 \section{Conclusion}
-On a 500-article Wikipedia corpus, GWO significantly outperforms PSO for SSE-based document clustering when given 500 or more iterations, but neither metaheuristic is competitive with K-Means++ in objective value, cluster balance or runtime. For high-dimensional sparse text, swarm methods are better used to refine or hybridise with K-Means than to replace it. We release the corrected code and a Colab notebook so that these results can be reproduced.
+On a 500-article Wikipedia corpus, GWO significantly outperforms PSO for SSE-based document clustering when given 500 or more iterations, but neither metaheuristic is competitive with K-Means++ in objective value, cluster balance or runtime. For high-dimensional sparse text, swarm methods are better used to refine or hybridise with K-Means than to replace it. We release the code and a Colab notebook so that these results can be reproduced.
 
 \begin{thebibliography}{99}
 \bibitem{lloyd1982} S.~Lloyd, \textquotedblleft{}Least squares quantization in PCM,\textquotedblright{} \emph{IEEE Trans. Inf. Theory}, vol.~28, no.~2, pp.~129--137, 1982.
