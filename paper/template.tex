@@ -1,0 +1,189 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage[hyphens]{url}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\renewcommand{\algorithmicrequire}{\textbf{Input:}}
+\renewcommand{\algorithmicensure}{\textbf{Output:}}
+
+\begin{document}
+
+\title{K-Means-Seeded PSO and GWO for Document Clustering: A Comparative Study}
+
+\author{\IEEEauthorblockN{Akib Raihan}
+\IEEEauthorblockA{\textit{Department of CSE} \\
+\textit{Independent University, Bangladesh}\\
+Dhaka, Bangladesh \\
+raihanakib062@gmail.com}
+\and
+\IEEEauthorblockN{Rafid Mhotasim Bapi}
+\IEEEauthorblockA{\textit{Department of CSE} \\
+\textit{Independent University, Bangladesh}\\
+Dhaka, Bangladesh \\
+rafidmhotasimbapi@gmail.com}
+\and
+\IEEEauthorblockN{Istiaq Ahmed}
+\IEEEauthorblockA{\textit{Department of CSE} \\
+\textit{Independent University, Bangladesh}\\
+Dhaka, Bangladesh \\
+mail@istiaqahmed.me}
+}
+
+\maketitle
+
+\begin{abstract}
+__ABSTRACT__
+\end{abstract}
+
+\begin{IEEEkeywords}
+document clustering, particle swarm optimization, grey wolf optimizer, K-Means, hybrid metaheuristics, nonparametric statistical tests
+\end{IEEEkeywords}
+
+\section{Introduction}
+Partitional clustering seeks $K$ centroids that minimise the within-cluster sum of squared errors (SSE). The problem is NP-hard, and Lloyd's K-Means algorithm~\cite{lloyd1982} converges only to a local optimum that depends on its starting centroids; K-Means++ seeding~\cite{arthur2007} reduces, but does not remove, this sensitivity~\cite{jain2010}. Population-based metaheuristics search more globally and have therefore been proposed as clustering engines for more than two decades, starting with Particle Swarm Optimization (PSO)~\cite{kennedy1995,vandermerwe2003} and, more recently, the Grey Wolf Optimizer (GWO)~\cite{mirjalili2014,kumar2017}.
+
+Text is a hard setting for these methods. Document vectors are sparse and have thousands of dimensions, so a centroid-encoded candidate solution has tens of thousands of variables, while a K-Means step exploits the structure of the SSE and moves straight to the best centroids for the current assignment. Studies that report swarm algorithms beating K-Means often rely on a few runs, compare against a single K-Means start, or give the swarm many more function evaluations than the baseline~\cite{derrac2011}. GWO has an additional caveat: its update rule is biased towards the origin of the search space, which inflates its performance on benchmarks whose optimum lies at zero~\cite{niu2019}, and several metaphor-based optimisers, GWO among them, have been shown to be variants of older ideas~\cite{camacho2023,sorensen2015}.
+
+We therefore ask two research questions:
+\begin{itemize}
+\item \textbf{RQ1.} Under an equal budget of fitness evaluations, does PSO or GWO find lower-SSE document clusterings than K-Means++?
+\item \textbf{RQ2.} Does seeding the swarm with K-Means++ centroids and periodically refining its best solution with Lloyd steps make the swarm competitive, in SSE and in agreement with known topics?
+\end{itemize}
+Our contributions are:
+\begin{itemize}
+\item a controlled comparison of eight methods (two K-Means++ baselines and six PSO/GWO variants) on two corpora, using paired seeds, a shared initial population and an equal budget of 30{,}000 evaluations;
+\item two hybrids, PSO-KM and GWO-KM, that combine K-Means++ seeding with periodic Lloyd refinement (Algorithm~\ref{alg:hybrid});
+\item a statistical analysis with the Friedman test and Holm-corrected Wilcoxon signed-rank tests~\cite{derrac2011,demsar2006}, plus external (NMI, ARI) and balance measures that expose degenerate clusterings;
+\item a GPU implementation that regenerates every table and figure in this paper from one script.\footnote{Code and data: \url{https://github.com/Akib-Raihan-4/Swarm_Intelligence-Article_Clusterin-}}
+\end{itemize}
+
+\section{Related Work}
+\textit{Swarm and evolutionary clustering.} Van der Merwe and Engelbrecht~\cite{vandermerwe2003} encoded all $K$ centroids in one particle and minimised a quantisation error; Cui et al.~\cite{cui2005} applied the same idea to document clustering and reported gains over K-Means on small TREC subsets. Surveys of evolutionary and nature-inspired clustering~\cite{hruschka2009,josegarcia2016} list many variants but note that results depend heavily on the baseline and the budget. Kumar et al.~\cite{kumar2017} adapted GWO to clustering of UCI datasets.
+
+\textit{Hybrids with K-Means.} Because Lloyd steps are cheap and greedy, several authors combine them with a global searcher: Kao et al.~\cite{kao2008} hybridised PSO, Nelder--Mead and K-Means, and van der Merwe and Engelbrecht~\cite{vandermerwe2003} seeded one particle with a K-Means solution. Our hybrids follow this line and isolate the two ingredients (seeding and refinement) through separate variants.
+
+\textit{Critiques of metaphor-based algorithms.} S\"orensen~\cite{sorensen2015} and Camacho-Villal\'on et al.~\cite{camacho2023} argue that many ``novel'' metaheuristics, including GWO, add little beyond PSO-like dynamics. Niu et al.~\cite{niu2019} showed that GWO's update converges towards the origin, so it excels on test functions centred at zero. Document centroids lie near the origin of a sparse, non-negative space, so we check whether this bias, rather than better search, explains GWO's behaviour.
+
+\textit{Text representation and evaluation.} TF-IDF weighting~\cite{salton1988} with unit-length rows makes squared Euclidean distance equivalent to cosine dissimilarity, which suits text~\cite{dhillon2001,steinbach2000}. With ground-truth topics, normalised mutual information (NMI)~\cite{strehl2002} and the adjusted Rand index (ARI)~\cite{hubert1985} measure agreement; internal indices such as the silhouette~\cite{rousseeuw1987} and Davies--Bouldin~\cite{davies1979} are useful only alongside them.
+
+\section{Problem Formulation}
+Let $X=\{\mathbf{x}_1,\dots,\mathbf{x}_n\}\subset\mathbb{R}^d$ be the document vectors. A candidate solution is a centroid matrix $M=[\boldsymbol{\mu}_1,\dots,\boldsymbol{\mu}_K]^\top\in\mathbb{R}^{K\times d}$; each document joins its nearest centroid, giving clusters $C_1,\dots,C_K$, and the fitness is
+\begin{equation}
+f(M)=\sum_{j=1}^{K}\sum_{\mathbf{x}_i\in C_j}\lVert\mathbf{x}_i-\boldsymbol{\mu}_j\rVert_2^2 .
+\label{eq:sse}
+\end{equation}
+Each swarm agent encodes one $M$, so the search space has $Kd$ dimensions ($44{,}230$ for the Wikipedia corpus at $K=10$). We evaluate~\eqref{eq:sse} for all agents at once with $\lVert\mathbf{x}-\boldsymbol{\mu}\rVert^2=\lVert\mathbf{x}\rVert^2-2\mathbf{x}^\top\boldsymbol{\mu}+\lVert\boldsymbol{\mu}\rVert^2$, which turns a population evaluation into one matrix product. Because rows are L2-normalised, $\lVert\mathbf{x}-\boldsymbol{\mu}\rVert^2$ ranks centroids in the same order as cosine dissimilarity when $\lVert\boldsymbol{\mu}\rVert$ is fixed, so we report the silhouette with cosine distance, which is the metric the objective approximates.
+
+\section{Methods}
+\subsection{PSO and GWO}
+In PSO~\cite{kennedy1995,shi1998} each particle keeps a position $\mathbf{p}_i$, a velocity $\mathbf{v}_i$, its personal best $\mathbf{b}_i$ and the swarm best $\mathbf{g}$:
+\begin{align}
+\mathbf{v}_i &\leftarrow w_t\mathbf{v}_i + c_1\mathbf{r}_1\odot(\mathbf{b}_i-\mathbf{p}_i) + c_2\mathbf{r}_2\odot(\mathbf{g}-\mathbf{p}_i),\label{eq:pso}\\
+\mathbf{p}_i &\leftarrow \mathbf{p}_i+\mathbf{v}_i,\nonumber
+\end{align}
+with $\mathbf{r}_1,\mathbf{r}_2\sim U(0,1)^{K\times d}$, inertia $w_t$ decreasing linearly from $0.9$ to $0.4$, $c_1=c_2=1.5$, velocities clamped to 20\% of each feature's range, and positions clipped to the data bounds.
+
+GWO~\cite{mirjalili2014} keeps the three best solutions found so far, $\alpha,\beta,\delta$, and moves each wolf $\mathbf{p}$ to the mean of three leader-guided points:
+\begin{equation}
+\mathbf{p}\leftarrow\tfrac{1}{3}\sum_{\ell\in\{\alpha,\beta,\delta\}}\big(\mathbf{p}_\ell-\mathbf{A}_\ell\odot\lvert\mathbf{C}_\ell\odot\mathbf{p}_\ell-\mathbf{p}\rvert\big),
+\label{eq:gwo}
+\end{equation}
+where $\mathbf{A}_\ell=2a\mathbf{r}_1-a$, $\mathbf{C}_\ell=2\mathbf{r}_2$, and $a$ falls linearly from 2 to 0. Leaders are re-ranked every iteration over the pack and the previous leaders, so the best solution is never lost.
+
+\subsection{Initialisation variants and hybrids}
+We study three variants of each swarm. The plain versions (PSO, GWO) start every agent from $K$ distinct random documents. The seeded versions (PSO++, GWO++) start every agent from an independent K-Means++ seeding~\cite{arthur2007}, which isolates the effect of initialisation. The hybrids (PSO-KM, GWO-KM, Algorithm~\ref{alg:hybrid}) also replace one agent with a converged K-Means solution and apply $s=2$ Lloyd steps to the global best every $T_r=50$ iterations; the refined solution replaces the worst personal best (PSO) or competes for a leader slot (GWO). For a given run seed, PSO and GWO of the same variant start from an identical population, so their difference reflects only the update rule.
+
+\begin{algorithm}[t]
+\caption{K-Means-seeded swarm clustering (PSO-KM / GWO-KM)}
+\label{alg:hybrid}
+\begin{algorithmic}[1]
+\Require data $X$, clusters $K$, agents $P$, iterations $T$, refinement period $T_r$, Lloyd steps $s$
+\Ensure best centroid matrix $M^\ast$
+\State $M_1,\dots,M_P \gets$ independent K-Means++ seedings of $X$
+\State $M_1 \gets \textsc{Lloyd}(M_1, 100)$ \Comment{one converged K-Means agent}
+\State evaluate $f(M_i)$ by~\eqref{eq:sse}; set personal bests / leaders and $M^\ast$
+\For{$t=1$ \textbf{to} $T$}
+  \State update every agent with~\eqref{eq:pso} (PSO) or~\eqref{eq:gwo} (GWO)
+  \State clip to data bounds; evaluate; update bests / leaders and $M^\ast$
+  \If{$t \bmod T_r = 0$}
+    \State $M' \gets \textsc{Lloyd}(M^\ast, s)$
+    \If{$f(M') < f(M^\ast)$} insert $M'$ into the swarm memory; $M^\ast\gets M'$ \EndIf
+  \EndIf
+\EndFor
+\State \Return $M^\ast$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Baselines and budget}
+K-Means++(10) is the common default: ten K-Means++ starts, each refined by up to 100 Lloyd steps, keeping the best. Every swarm variant uses $P=30$ agents for $T=1{,}000$ iterations, i.e.\ $30{,}000$ fitness evaluations, so we also run K-Means++(B), which spends a matching budget on $1{,}000$ starts of 30 Lloyd steps each. We count a Lloyd step on one solution as one evaluation, because it costs one assignment pass over the data.
+
+\section{Experimental Setup}
+\subsection{Datasets}
+Table~\ref{tab:data} lists the corpora. \emph{Wikipedia-500} holds 500 popular English Wikipedia articles (September 2015 to June 2016) over the 4,423 words that occur in at least 20 documents; it has no labels. We convert its relative term frequencies to TF-IDF with smoothed IDF and L2-normalise each row, and keep the original relative-frequency vectors as an ablation. \emph{20NG-5} contains five well-separated 20 Newsgroups categories~\cite{lang1995} (\texttt{comp.graphics}, \texttt{rec.sport.hockey}, \texttt{sci.med}, \texttt{sci.space}, \texttt{talk.politics.guns}) with headers, signatures and quoted replies removed, represented by L2-normalised TF-IDF over the 5,000 most frequent terms after stop-word removal (terms in at least five documents and at most half of them).
+
+\begin{table}[t]
+\centering
+\caption{Datasets}
+\label{tab:data}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrl@{}}
+\toprule
+Dataset & Docs & Terms & $K$ & Labels\\
+\midrule
+Wikipedia-500 & 500 & 4,423 & 10 & none\\
+20NG-5 & __NGDOCS__ & __NGTERMS__ & 5 & 5 topics\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Protocol and statistics}
+Each method runs __RUNS__ times per dataset with seeds $0,\dots,__RUNSM1__$; run $i$ of every method uses seed $i$, so the samples are paired. For the $K$ sweep ($K\in\{5,10,15,20\}$) we use __SWEEP__ seeds. We report SSE, cosine silhouette, Davies--Bouldin index (DB), NMI and ARI where labels exist, and two balance measures: the number of clusters with at most two documents and the share of the largest cluster. For SSE we apply the Friedman test across all eight methods, followed by two-sided Wilcoxon signed-rank tests on pre-planned pairs, with Holm's correction for multiple comparisons~\cite{friedman1937,holm1979,derrac2011,demsar2006}. All runs use PyTorch on one NVIDIA T4 GPU in float32; times are wall-clock per run and include the K-Means++ seeding.
+
+\section{Results}
+__RESULTS__
+
+\section{Discussion}
+__DISCUSSION__
+
+\section{Conclusion}
+__CONCLUSION__
+
+\begin{thebibliography}{99}
+\bibitem{lloyd1982} S.~Lloyd, ``Least squares quantization in PCM,'' \emph{IEEE Trans. Inf. Theory}, vol.~28, no.~2, pp.~129--137, 1982, doi: 10.1109/TIT.1982.1056489.
+\bibitem{arthur2007} D.~Arthur and S.~Vassilvitskii, ``k-means++: The advantages of careful seeding,'' in \emph{Proc. 18th Annu. ACM-SIAM Symp. Discrete Algorithms (SODA)}, 2007, pp.~1027--1035.
+\bibitem{jain2010} A.~K. Jain, ``Data clustering: 50 years beyond K-means,'' \emph{Pattern Recognit. Lett.}, vol.~31, no.~8, pp.~651--666, 2010, doi: 10.1016/j.patrec.2009.09.011.
+\bibitem{kennedy1995} J.~Kennedy and R.~Eberhart, ``Particle swarm optimization,'' in \emph{Proc. ICNN'95 -- Int. Conf. Neural Netw.}, vol.~4, 1995, pp.~1942--1948, doi: 10.1109/ICNN.1995.488968.
+\bibitem{vandermerwe2003} D.~W. van der Merwe and A.~P. Engelbrecht, ``Data clustering using particle swarm optimization,'' in \emph{Proc. IEEE Congr. Evol. Comput. (CEC)}, 2003, pp.~215--220.
+\bibitem{mirjalili2014} S.~Mirjalili, S.~M. Mirjalili, and A.~Lewis, ``Grey wolf optimizer,'' \emph{Adv. Eng. Softw.}, vol.~69, pp.~46--61, 2014, doi: 10.1016/j.advengsoft.2013.12.007.
+\bibitem{kumar2017} V.~Kumar, J.~K. Chhabra, and D.~Kumar, ``Grey wolf algorithm-based clustering technique,'' \emph{J. Intell. Syst.}, vol.~26, no.~1, pp.~153--168, 2017.
+\bibitem{derrac2011} J.~Derrac, S.~Garc\'{\i}a, D.~Molina, and F.~Herrera, ``A practical tutorial on the use of nonparametric statistical tests as a methodology for comparing evolutionary and swarm intelligence algorithms,'' \emph{Swarm Evol. Comput.}, vol.~1, no.~1, pp.~3--18, 2011, doi: 10.1016/j.swevo.2011.02.002.
+\bibitem{niu2019} P.~Niu, S.~Niu, N.~Liu, and L.~Chang, ``The defect of the grey wolf optimization algorithm and its verification method,'' \emph{Knowl.-Based Syst.}, vol.~171, pp.~37--43, 2019.
+\bibitem{camacho2023} C.~L. Camacho-Villal\'on, M.~Dorigo, and T.~St\"utzle, ``Exposing the grey wolf, moth-flame, whale, firefly, bat, and antlion algorithms: Six misleading optimization techniques inspired by bestial metaphors,'' \emph{Int. Trans. Oper. Res.}, vol.~30, no.~6, pp.~2945--2971, 2023.
+\bibitem{sorensen2015} K.~S\"orensen, ``Metaheuristics---the metaphor exposed,'' \emph{Int. Trans. Oper. Res.}, vol.~22, no.~1, pp.~3--18, 2015.
+\bibitem{demsar2006} J.~Dem\v{s}ar, ``Statistical comparisons of classifiers over multiple data sets,'' \emph{J. Mach. Learn. Res.}, vol.~7, pp.~1--30, 2006.
+\bibitem{cui2005} X.~Cui, T.~E. Potok, and P.~Palathingal, ``Document clustering using particle swarm optimization,'' in \emph{Proc. IEEE Swarm Intell. Symp. (SIS)}, 2005, pp.~185--191.
+\bibitem{hruschka2009} E.~R. Hruschka, R.~J.~G.~B. Campello, A.~A. Freitas, and A.~C. P. L.~F. de~Carvalho, ``A survey of evolutionary algorithms for clustering,'' \emph{IEEE Trans. Syst., Man, Cybern. C}, vol.~39, no.~2, pp.~133--155, 2009.
+\bibitem{josegarcia2016} A.~Jos\'e-Garc\'{\i}a and W.~G\'omez-Flores, ``Automatic clustering using nature-inspired metaheuristics: A survey,'' \emph{Appl. Soft Comput.}, vol.~41, pp.~192--213, 2016.
+\bibitem{kao2008} Y.-T. Kao, E.~Zahara, and I.-W. Kao, ``A hybridized approach to data clustering,'' \emph{Expert Syst. Appl.}, vol.~34, no.~3, pp.~1754--1762, 2008.
+\bibitem{salton1988} G.~Salton and C.~Buckley, ``Term-weighting approaches in automatic text retrieval,'' \emph{Inf. Process. Manage.}, vol.~24, no.~5, pp.~513--523, 1988.
+\bibitem{dhillon2001} I.~S. Dhillon and D.~S. Modha, ``Concept decompositions for large sparse text data using clustering,'' \emph{Mach. Learn.}, vol.~42, no.~1--2, pp.~143--175, 2001.
+\bibitem{steinbach2000} M.~Steinbach, G.~Karypis, and V.~Kumar, ``A comparison of document clustering techniques,'' in \emph{Proc. KDD Workshop Text Mining}, 2000.
+\bibitem{strehl2002} A.~Strehl and J.~Ghosh, ``Cluster ensembles---A knowledge reuse framework for combining multiple partitions,'' \emph{J. Mach. Learn. Res.}, vol.~3, pp.~583--617, 2002.
+\bibitem{hubert1985} L.~Hubert and P.~Arabie, ``Comparing partitions,'' \emph{J. Classif.}, vol.~2, no.~1, pp.~193--218, 1985.
+\bibitem{rousseeuw1987} P.~J. Rousseeuw, ``Silhouettes: A graphical aid to the interpretation and validation of cluster analysis,'' \emph{J. Comput. Appl. Math.}, vol.~20, pp.~53--65, 1987.
+\bibitem{davies1979} D.~L. Davies and D.~W. Bouldin, ``A cluster separation measure,'' \emph{IEEE Trans. Pattern Anal. Mach. Intell.}, vol.~PAMI-1, no.~2, pp.~224--227, 1979, doi: 10.1109/TPAMI.1979.4766909.
+\bibitem{shi1998} Y.~Shi and R.~Eberhart, ``A modified particle swarm optimizer,'' in \emph{Proc. IEEE Int. Conf. Evol. Comput.}, 1998, pp.~69--73.
+\bibitem{lang1995} K.~Lang, ``NewsWeeder: Learning to filter netnews,'' in \emph{Proc. 12th Int. Conf. Mach. Learn. (ICML)}, 1995, pp.~331--339.
+\bibitem{friedman1937} M.~Friedman, ``The use of ranks to avoid the assumption of normality implicit in the analysis of variance,'' \emph{J. Amer. Statist. Assoc.}, vol.~32, no.~200, pp.~675--701, 1937.
+\bibitem{holm1979} S.~Holm, ``A simple sequentially rejective multiple test procedure,'' \emph{Scand. J. Statist.}, vol.~6, no.~2, pp.~65--70, 1979.
+\bibitem{wolpert1997} D.~H. Wolpert and W.~G. Macready, ``No free lunch theorems for optimization,'' \emph{IEEE Trans. Evol. Comput.}, vol.~1, no.~1, pp.~67--82, 1997, doi: 10.1109/4235.585893.
+\end{thebibliography}
+
+\end{document}
